@@ -256,9 +256,15 @@ export async function createGroup({ sock, plan, kind = 'group', message = '', ex
     if (!isCommunity) res = await sock.groupParticipantsUpdate(groupId, people.map(jids_), 'add')
     else res = await addToCommunity(people.map(jids_))
     let ok = 0
-    const byDigits = new Map((res || []).map((r) => [digitsOf(r.jid), String(r.status)]))
-    for (const p of people) {
-      const st = byDigits.get(digitsOf(jids_(p))) ?? byDigits.get(p.number)
+    const list = res || []
+    const byDigits = new Map(list.map((r) => [digitsOf(r.jid), String(r.status)]))
+    // O WhatsApp pode responder com o identificador interno (LID) em vez do número:
+    // se nada casar pelo número e a resposta tiver uma linha por pessoa, usamos a ordem.
+    const anyMatch = people.some((p) => byDigits.has(digitsOf(jids_(p))) || byDigits.has(p.number))
+    const byOrder = !anyMatch && list.length === people.length
+    if (!anyMatch) diag(`resposta sem número de telefone (${list.length} linhas para ${people.length} pessoas); usando ${byOrder ? 'a ordem' : 'nada'}`)
+    for (const [i, p] of people.entries()) {
+      const st = byOrder ? String(list[i].status) : (byDigits.get(digitsOf(jids_(p))) ?? byDigits.get(p.number))
       if (st === '200' || st === '409') { record(p, true); ok++ } // 409 = já está
       else record(p, false, st ?? 'sem resposta', st ? reasonFor(Number(st)) : 'O WhatsApp não respondeu sobre esta pessoa.')
     }
