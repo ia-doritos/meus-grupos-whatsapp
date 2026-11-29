@@ -140,9 +140,13 @@ export async function createGroup({ sock, plan, kind = 'group', message = '', on
       for (const p of toAdd) p._jid = jids.get(p.number) // número no formato oficial do WhatsApp
 
       if (!groupId && isCommunity) {
-        const meta = await sock.communityCreate(plan.name, '')
-        if (!meta?.id) throw new Error('O WhatsApp não devolveu a comunidade criada.')
-        groupId = meta.id
+        const since = Math.floor(Date.now() / 1000) - 30
+        let meta = null
+        try { meta = await sock.communityCreate(plan.name, '') } catch (err) { if (isBlockSignal(err)) throw err }
+        // A biblioteca às vezes cria a comunidade mas não consegue ler a resposta logo em seguida:
+        // nesse caso procuramos a comunidade recém-criada pelo nome e horário.
+        groupId = meta?.id || await findCreatedCommunity(sock, plan.name, since)
+        if (!groupId) throw new Error('O WhatsApp não confirmou a criação da comunidade. Confira no celular se ela aparece e, se sim, apague-a antes de tentar de novo.')
         await sleep(2500)
         // Quem entrar pelo link não precisa esperar aprovação.
         try { await sock.communityJoinApprovalMode(groupId, 'off') } catch {}
@@ -227,6 +231,23 @@ export async function createGroup({ sock, plan, kind = 'group', message = '', on
   }
 }
 function jids_(p) { return p._jid || `${p.number}@s.whatsapp.net` }
+
+/** Procura uma comunidade criada agora há pouco com este nome (até ~15 s de tentativas). */
+async function findCreatedCommunity(sock, name, sinceSec) {
+  for (let i = 0; i < 5; i++) {
+    await sleep(3000)
+    try {
+      const all = Object.values(await sock.groupFetchAllParticipating())
+      const c = all.filter((g) => g.isCommunity && g.subject === name && (!g.creation || g.creation >= sinceSec))
+        .sort((a, b) => (b.creation || 0) - (a.creation || 0))[0]
+      if (c) return c.id
+      // a comunidade pode não aparecer na lista, mas o grupo de avisos dela sim
+      const av = all.find((g) => g.isCommunityAnnounce && g.linkedParent && (!g.creation || g.creation >= sinceSec) && (g.subject === name || !g.subject))
+      if (av) return av.linkedParent
+    } catch {}
+  }
+  return null
+}
 
 /** Procura o grupo de avisos de uma comunidade recém-criada. */
 async function findAnnounceGroup(sock, communityId) {

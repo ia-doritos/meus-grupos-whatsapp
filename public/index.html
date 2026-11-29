@@ -563,7 +563,7 @@ function renderCreation() {
   setPanel(`<p class="kicker">${ind ? 'Envio individual' : c.groupId ? `${what} criad${c.kind === 'community' ? 'a' : 'o'}` : 'Não foi possível criar'}</p>
     <h1>${ind ? `${plural(c.added.length, 'mensagem enviada', 'mensagens enviadas')}` : c.groupId ? `"${esc(c.name)}" está pront${c.kind === 'community' ? 'a' : 'o'}` : `"${esc(c.name)}" não foi criad${c.kind === 'community' ? 'a' : 'o'}`}</h1>
     <p class="lead">${ind ? '' : `${plural(c.added.length, 'pessoa entrou', 'pessoas entraram')} · `}${c.failed.length ? `${plural(c.failed.length, 'falha', 'falhas')} · ` : ''}${new Date(c.finishedAt).toLocaleString('pt-BR')}</p>
-    ${c.stoppedEarly ? `<div class="note warn"><b>Paramos por segurança:</b> ${esc(c.stopReason)} Recomendamos esperar até amanhã antes de tentar de novo.</div>` : ''}
+    ${c.stoppedEarly ? `<div class="note warn"><b>Paramos por segurança:</b> ${esc(c.stopReason)} ${/bloqueio|limite|seguidos/.test(c.stopReason || '') ? 'Recomendamos esperar até amanhã antes de tentar de novo.' : ''}</div>` : ''}
     ${!ind && m.requested ? (m.sent ? '<div class="note info">✓ Mensagem postada' + (c.kind === 'community' ? ' no grupo de avisos.' : ' no grupo.') + '</div>' : `<div class="note warn">Mensagem não enviada: ${esc(m.error || '')}</div>`) : ''}
     ${c.inviteLink ? `<h2>Link de convite</h2><div class="invite"><code>${esc(c.inviteLink)}</code><button class="btn btn-ghost btn-sm" id="b-copy">Copiar link</button></div>` : ''}
     ${c.failed.length ? `<h2>${ind ? 'Não receberam' : 'Não entraram'} (${c.failed.length})</h2>
