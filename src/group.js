@@ -113,6 +113,7 @@ export function renderMessage(text, { nome = '', grupo = '' } = {}) {
  */
 export async function createGroup({ sock, plan, kind = 'group', message = '', existingId = null, onProgress = () => {}, delayMin = DELAY_MIN_MS, delayMax = DELAY_MAX_MS }) {
   const isCommunity = kind === 'community'
+  plan = withoutMe(plan, sock)
   const label = isCommunity ? 'a comunidade' : 'o grupo'
   const added = []
   const failed = []
@@ -121,6 +122,7 @@ export async function createGroup({ sock, plan, kind = 'group', message = '', ex
   if (existingId) {
     onProgress({ step: 'Preparando...', current: 0, total: plan.valid.length })
     postTo = isCommunity ? await findAnnounceGroup(sock, existingId) : existingId
+    if (isCommunity && !postTo) stopReason = 'Não encontramos o grupo de avisos desta comunidade. Abra a comunidade no celular e confira se ela tem o grupo "Avisos".'
   }
   let stopReason = null
   let badStreak = 0
@@ -129,6 +131,7 @@ export async function createGroup({ sock, plan, kind = 'group', message = '', ex
   const record = (p, ok, code, reason) => (ok ? added : failed).push({ number: p.number, name: p.name, ...(ok ? {} : { code: String(code), reason }) })
 
   for (const [bi, batch] of plan.batches.entries()) {
+    if (stopReason) break
     if (bi > 0) {
       const wait = delayMin + Math.floor(Math.random() * Math.max(1, delayMax - delayMin))
       progress(`Esperando ${Math.round(wait / 1000)} segundos antes do próximo lote (proteção contra bloqueio)...`, bi)
@@ -180,7 +183,7 @@ export async function createGroup({ sock, plan, kind = 'group', message = '', ex
     } catch (err) {
       badStreak++
       batch.filter((p) => !added.some((a) => a.number === p.number) && !failed.some((f) => f.number === p.number))
-        .forEach((p) => record(p, false, err?.output?.statusCode || 'erro', `Erro ao adicionar: ${err.message}`))
+        .forEach((p) => record(p, false, err?.output?.statusCode || 'erro', /bad-request/i.test(err.message) ? 'O WhatsApp recusou o pedido (bad-request). Confira se você é administrador.' : `Erro ao adicionar: ${err.message}`))
       if (!groupId) { stopReason = `Não foi possível criar ${label}: ${err.message}`; break }
       if (isBlockSignal(err)) { stopReason = 'O WhatsApp recusou a ação. Pode ser um sinal de limite ou bloqueio.'; break }
     }
@@ -221,9 +224,11 @@ export async function createGroup({ sock, plan, kind = 'group', message = '', ex
   return result
 
   async function addAndRecord(people) {
-    const res = isCommunity
-      ? await sock.communityParticipantsUpdate(groupId, people.map(jids_), 'add')
-      : await sock.groupParticipantsUpdate(groupId, people.map(jids_), 'add')
+    // Comunidade: as pessoas entram pelo grupo de avisos (o WhatsApp recusa "bad-request" ao adicionar na comunidade pai).
+    let res
+    if (isCommunity && postTo) res = await sock.groupParticipantsUpdate(postTo, people.map(jids_), 'add')
+    else if (isCommunity) res = await sock.communityParticipantsUpdate(groupId, people.map(jids_), 'add')
+    else res = await sock.groupParticipantsUpdate(groupId, people.map(jids_), 'add')
     let ok = 0
     const byDigits = new Map((res || []).map((r) => [digitsOf(r.jid), String(r.status)]))
     for (const p of people) {
@@ -233,6 +238,15 @@ export async function createGroup({ sock, plan, kind = 'group', message = '', ex
     }
     return ok
   }
+}
+/** Garante que o número da conta conectada não seja incluído. */
+function withoutMe(plan, sock) {
+  const me = normalizeNumber(sock.user?.id)
+  if (!me || !plan.valid.some((p) => p.number === me)) return plan
+  const valid = plan.valid.filter((p) => p.number !== me)
+  const batches = []
+  for (let i = 0; i < valid.length; i += BATCH_SIZE) batches.push(valid.slice(i, i + BATCH_SIZE))
+  return { ...plan, valid, batches }
 }
 function jids_(p) { return p._jid || `${p.number}@s.whatsapp.net` }
 
@@ -304,6 +318,7 @@ export function buildIndividualPlan({ numbers, me = '', names = {}, message }) {
 
 /** Envia a mensagem para cada pessoa, uma por vez, com pausas. Para em sinais de bloqueio. */
 export async function sendIndividual({ sock, plan, message, onProgress = () => {}, delayMin = IND_DELAY_MIN_MS, delayMax = IND_DELAY_MAX_MS }) {
+  plan = withoutMe(plan, sock)
   const added = [] // enviados
   const failed = []
   let stopReason = null
