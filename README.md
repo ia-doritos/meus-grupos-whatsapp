@@ -1,17 +1,20 @@
 # Meus Grupos do WhatsApp
 
 Lê os participantes dos seus grupos do WhatsApp e gera uma planilha organizada, sem duplicados.
-Roda **no seu computador**, com uma tela simples no navegador. **Somente leitura**: não envia mensagens e não altera nenhum grupo.
+Roda **no seu computador**, com uma tela simples no navegador. Ler os grupos é **somente leitura**. A única ação que escreve no WhatsApp é **criar um grupo novo**, e só depois de você conferir e confirmar. O programa nunca envia mensagens nem altera grupos existentes.
 
 ## ⬇️ Baixar
 
-**[Baixar o instalador para Windows (MeusGrupos-Instalador-1.0.0.exe, 29 MB)](https://github.com/ia-doritos/meus-grupos-whatsapp/raw/main/download/MeusGrupos-Instalador-1.0.0.exe)**
+**[Baixar o instalador para Windows (versão mais recente, 1.0.1, 29 MB)](https://github.com/ia-doritos/meus-grupos-whatsapp/raw/main/download/MeusGrupos-Instalador.exe)**
 
-SHA-256: `656d66685132150e779044bbf3bd9b740581dbb0affcd4e348d6f343ebd65b16`
+SHA-256 (1.0.1): `b3da0937b0c7f6e6e4c28d18ed04023e13593ff78237cdc09ca730689372f10b`
+
+Novidades da 1.0.1: escolher grupos para a planilha e criar um grupo novo com as pessoas escolhidas.
+Para atualizar, basta instalar por cima: a conexão do WhatsApp e as planilhas são mantidas.
 
 ## Jeito mais fácil: instalador (Windows)
 
-1. Baixe o instalador pelo link acima e dê dois cliques em **MeusGrupos-Instalador-1.0.0.exe**.
+1. Baixe o instalador pelo link acima e dê dois cliques em **MeusGrupos-Instalador.exe**.
 2. Se aparecer "O Windows protegeu o computador", clique em **Mais informações** e depois em **Executar assim mesmo**. O aviso aparece porque o instalador não tem assinatura digital paga; o programa é o mesmo deste projeto.
 3. Avance até o fim. Não precisa de senha de administrador nem de Node.js: o instalador já traz tudo.
 4. Abra pelo atalho **Meus Grupos** na Área de Trabalho. Uma janela preta aparece (deixe-a aberta) e a tela abre no navegador.
@@ -66,6 +69,32 @@ O navegador abre sozinho em **http://localhost:3000** (se não abrir, digite ess
 Deixe a janela do terminal aberta enquanto usa a tela. Para sair, feche a janela ou aperte `Ctrl+C`.
 Nas próximas vezes, basta rodar `npm start`: a conexão fica salva e não pede QR.
 
+## Criar um grupo novo (opcional)
+
+Na tela, depois de ler os grupos, vá até **4. Criar um grupo novo**:
+
+1. As pessoas dos grupos marcados aparecem com caixas de marcar: desmarque quem não deve entrar.
+2. Digite o nome do grupo e clique em **Conferir antes de criar**. Isso só mostra o que vai acontecer (quantas pessoas, quantos lotes, quanto tempo); nada é criado.
+3. Clique em **Sim, criar o grupo** e confirme.
+4. O programa cria o grupo e adiciona **10 pessoas por vez, com 20 a 60 segundos entre os lotes**. Ele **para sozinho** se o WhatsApp recusar a ação ou se 3 lotes seguidos falharem.
+5. No fim aparecem: quem entrou, quem não pôde entrar (com o motivo, por exemplo privacidade) e o **link de convite**. Para quem ficou de fora, o botão **Mandar convite pelo meu WhatsApp** abre o seu WhatsApp com a mensagem pronta; você confere e aperta enviar.
+
+Tudo fica registrado em `output/log_criacao.csv`.
+
+> **Atenção:** criar grupos é a ação de maior risco para o número. Faça primeiro um teste com 2 ou 3 pessoas conhecidas, evite grupos muito grandes (a tela avisa acima de 100 pessoas) e, se o programa parar por segurança, espere até o dia seguinte.
+
+Pelo terminal (simula por padrão; só cria com `--confirmar`):
+
+```bash
+npm run create-group -- --nome "Nome do grupo"
+```
+
+```bash
+npm run create-group -- --nome "Nome do grupo" --arquivo output/aprovados.csv --confirmar
+```
+
+O arquivo precisa ter uma coluna `numero` (o padrão é `output/contatos_unicos.csv`).
+
 ## O que é gerado (pasta `output/`)
 
 | Arquivo | Conteúdo |
@@ -75,6 +104,8 @@ Nas próximas vezes, basta rodar `npm start`: a conexão fica salva e não pede 
 | `resumo_grupos.csv` | grupo, id, total_participantes, tipo |
 | `sem_numero.csv` | pessoas cujo número o WhatsApp escondeu (identificador interno e grupo) |
 | `grupos/<nome>.csv` | uma planilha por grupo: grupo, numero, nome, admin |
+| `planilha_<grupos>_<data>.xlsx` | planilha só com os grupos que você marcou na tela |
+| `log_criacao.csv` | registro da criação de grupos: quem entrou, quem não entrou e por quê |
 
 - Números só com dígitos e DDI (ex.: `5511999999999`). Seu próprio número não entra em "Únicos".
 - Nome: o da sua agenda; se não houver, o que a pessoa colocou no perfil; se não houver, fica vazio.

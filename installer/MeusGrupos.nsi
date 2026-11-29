@@ -36,7 +36,7 @@ VIAddVersionKey /LANG=1046 "LegalCopyright" "Uso pessoal"
 
 !define MUI_ABORTWARNING
 !define MUI_WELCOMEPAGE_TITLE "Bem-vindo ao ${APPNAME}"
-!define MUI_WELCOMEPAGE_TEXT "Este programa lê os participantes dos seus grupos do WhatsApp e gera uma planilha organizada.$\r$\n$\r$\nEle só LÊ: não envia mensagens e não muda nada no WhatsApp.$\r$\n$\r$\nAvisos:$\r$\n• Não é um produto do WhatsApp. Em casos raros, o WhatsApp pode limitar números que usam ferramentas assim.$\r$\n• As planilhas têm números de outras pessoas: use com cuidado (LGPD).$\r$\n$\r$\nClique em Avançar para instalar."
+!define MUI_WELCOMEPAGE_TEXT "Este programa lê os participantes dos seus grupos do WhatsApp e gera uma planilha organizada.$\r$\n$\r$\nEle não envia mensagens e não altera seus grupos. A única coisa que ele cria no WhatsApp é um grupo novo, e só se você pedir e confirmar.$\r$\n$\r$\nAvisos:$\r$\n• Não é um produto do WhatsApp. Em casos raros, o WhatsApp pode limitar números que usam ferramentas assim.$\r$\n• As planilhas têm números de outras pessoas: use com cuidado (LGPD).$\r$\n$\r$\nClique em Avançar para instalar."
 !define MUI_FINISHPAGE_RUN "$INSTDIR\Meus Grupos.cmd"
 !define MUI_FINISHPAGE_RUN_TEXT "Abrir o ${APPNAME} agora"
 !define MUI_FINISHPAGE_TEXT "Pronto! Para abrir depois, use o atalho ${APPNAME} na Área de Trabalho.$\r$\n$\r$\nAo abrir, aparece uma janela preta: deixe-a aberta enquanto usa. A tela do programa abre no navegador."

@@ -1,0 +1,211 @@
+// Criação de um grupo NOVO com uma lista aprovada de números.
+// Esta é a ÚNICA escrita no WhatsApp que o programa faz. Não envia mensagens
+// e não altera grupos existentes.
+//
+// Funcionamento:
+//  1. buildPlan(): valida e divide em lotes (modo simulação; não acessa o WhatsApp).
+//  2. createGroup(): cria o grupo com o 1º lote e adiciona os demais em lotes de 10,
+//     com pausa aleatória de 20 a 60 s. Para sozinho em sinais de bloqueio ou erros seguidos.
+//     Ao final, busca o link de convite.
+import fs from 'node:fs'
+import path from 'node:path'
+import { normalizeNumber } from './extract.js'
+import { sleep, OUTPUT_DIR } from './connection.js'
+import { writeCsv } from './csv.js'
+
+export const BATCH_SIZE = 10
+export const DELAY_MIN_MS = 20_000
+export const DELAY_MAX_MS = 60_000
+export const WARN_ABOVE = 100
+const MAX_CONSECUTIVE_BAD_BATCHES = 3
+
+/** Motivos conhecidos (códigos devolvidos pelo WhatsApp por participante). */
+const REASONS = {
+  403: 'A pessoa só aceita entrar em grupos por convite (privacidade).',
+  408: 'A pessoa saiu de um grupo seu há pouco tempo; mande o convite.',
+  401: 'Não foi possível adicionar (a pessoa pode ter bloqueado você).',
+  404: 'Número não encontrado no WhatsApp.',
+  500: 'Erro do WhatsApp ao adicionar.'
+}
+export const reasonFor = (code) => REASONS[code] || `Não foi possível adicionar (código ${code}).`
+
+/** Valida nome e números e divide em lotes. Não acessa o WhatsApp. */
+export function buildPlan({ name, numbers, me = '', names = {} }) {
+  const groupName = String(name || '').trim()
+  if (!groupName) throw new Error('Digite o nome do grupo.')
+  if (Array.from(groupName).length > 100) throw new Error('O nome do grupo pode ter no máximo 100 caracteres.')
+
+  const valid = []
+  const invalid = []
+  const seen = new Set()
+  for (const raw of numbers || []) {
+    const n = normalizeNumber(String(raw).replace(/\D/g, '') + '@s.whatsapp.net')
+    if (!n) { invalid.push({ number: String(raw), reason: 'Número inválido.' }); continue }
+    if (n === me) { invalid.push({ number: n, reason: 'É o seu próprio número (você já entra como administrador).' }); continue }
+    if (seen.has(n)) continue
+    seen.add(n)
+    valid.push({ number: n, name: names[n] || '' })
+  }
+  if (!valid.length) throw new Error('Nenhum número válido para adicionar.')
+
+  const batches = []
+  for (let i = 0; i < valid.length; i += BATCH_SIZE) batches.push(valid.slice(i, i + BATCH_SIZE))
+  const avgDelay = (DELAY_MIN_MS + DELAY_MAX_MS) / 2
+  const estimatedSeconds = Math.round(((batches.length - 1) * avgDelay) / 1000 + batches.length * 3)
+  return {
+    name: groupName,
+    valid,
+    invalid,
+    batches,
+    batchSize: BATCH_SIZE,
+    estimatedMinutes: Math.max(1, Math.ceil(estimatedSeconds / 60)),
+    warning: valid.length > WARN_ABOVE
+      ? `Grupos grandes aumentam o risco de o WhatsApp limitar seu número. Recomendamos até ${WARN_ABOVE} pessoas.`
+      : null
+  }
+}
+
+const digitsOf = (jid) => normalizeNumber(jid)
+/** Variante do celular brasileiro com/sem o 9 (contas antigas podem estar sem o 9 no WhatsApp). */
+function brVariant(n) {
+  const m = n.match(/^55(\d{2})(\d{8,9})$/)
+  if (!m) return null
+  return m[2].length === 9 && m[2][0] === '9' ? `55${m[1]}${m[2].slice(1)}` : m[2].length === 8 ? `55${m[1]}9${m[2]}` : null
+}
+
+/** Descobre o jid oficial de cada número (1 consulta por lote). */
+async function resolveJids(sock, batch) {
+  const out = new Map() // number -> jid | null
+  let list
+  try { list = await sock.onWhatsApp(...batch.map((p) => p.number)) } catch { list = undefined }
+  if (!Array.isArray(list)) { // consulta falhou: segue com o número como está
+    for (const p of batch) out.set(p.number, `${p.number}@s.whatsapp.net`)
+    return out
+  }
+  const found = new Map(list.filter((r) => r.exists).map((r) => [digitsOf(r.jid), r.jid]))
+  for (const p of batch) {
+    const v = brVariant(p.number)
+    out.set(p.number, found.get(p.number) || (v && found.get(v)) || null)
+  }
+  return out
+}
+
+const isBlockSignal = (err) => {
+  const code = err?.output?.statusCode ?? err?.data?.statusCode
+  return [401, 403, 429].includes(code) || /rate|overlimit|forbidden|logged/i.test(err?.message || '')
+}
+
+/**
+ * Cria o grupo de verdade.
+ * @returns {Promise<object>} { groupId, name, inviteLink, added, failed, stoppedEarly, stopReason, finishedAt }
+ */
+export async function createGroup({ sock, plan, onProgress = () => {}, delayMin = DELAY_MIN_MS, delayMax = DELAY_MAX_MS }) {
+  const added = []
+  const failed = []
+  let groupId = null
+  let stopReason = null
+  let badStreak = 0
+  const total = plan.valid.length
+  const progress = (step, batchIdx) => onProgress({ step, current: added.length + failed.length, total, batch: batchIdx + 1, batches: plan.batches.length })
+
+  const record = (p, ok, code, reason) => (ok ? added : failed).push({ number: p.number, name: p.name, ...(ok ? {} : { code: String(code), reason }) })
+
+  for (const [bi, batch] of plan.batches.entries()) {
+    if (bi > 0) {
+      const wait = delayMin + Math.floor(Math.random() * Math.max(1, delayMax - delayMin))
+      progress(`Esperando ${Math.round(wait / 1000)} segundos antes do próximo lote (proteção contra bloqueio)...`, bi)
+      await sleep(wait)
+    }
+    if (sock.isClosed) { stopReason = 'A conexão com o WhatsApp caiu.'; break }
+    progress(bi === 0 ? 'Criando o grupo...' : `Adicionando o lote ${bi + 1} de ${plan.batches.length}...`, bi)
+
+    try {
+      const jids = await resolveJids(sock, batch)
+      const missing = batch.filter((p) => !jids.get(p.number))
+      missing.forEach((p) => record(p, false, 404, reasonFor(404)))
+      const toAdd = batch.filter((p) => jids.get(p.number))
+      for (const p of toAdd) p._jid = jids.get(p.number) // número no formato oficial do WhatsApp
+      if (!toAdd.length) { badStreak++; } else if (!groupId) {
+        // 1º lote: cria o grupo. A resposta não traz o motivo de quem ficou de fora,
+        // então conferimos quem entrou e tentamos de novo os que faltam (para saber o motivo).
+        const meta = await sock.groupCreate(plan.name, toAdd.map((p) => jids.get(p.number)))
+        groupId = meta.id
+        await sleep(2000)
+        let members = new Set()
+        try {
+          const m = await sock.groupMetadata(groupId)
+          for (const x of m.participants || []) [x.id, x.phoneNumber].forEach((j) => { const d = digitsOf(j); if (d) members.add(d) })
+        } catch {}
+        const notIn = toAdd.filter((p) => !members.has(digitsOf(jids.get(p.number))))
+        toAdd.filter((p) => !notIn.includes(p)).forEach((p) => record(p, true))
+        if (notIn.length) await addAndRecord(notIn)
+        badStreak = 0
+      } else {
+        const okCount = await addAndRecord(toAdd)
+        badStreak = okCount ? 0 : badStreak + 1
+      }
+    } catch (err) {
+      badStreak++
+      batch.filter((p) => !added.some((a) => a.number === p.number) && !failed.some((f) => f.number === p.number))
+        .forEach((p) => record(p, false, err?.output?.statusCode || 'erro', `Erro ao adicionar: ${err.message}`))
+      if (!groupId) { stopReason = `Não foi possível criar o grupo: ${err.message}`; break }
+      if (isBlockSignal(err)) { stopReason = 'O WhatsApp recusou a ação. Pode ser um sinal de limite ou bloqueio.'; break }
+    }
+    if (badStreak >= MAX_CONSECUTIVE_BAD_BATCHES) { stopReason = `${MAX_CONSECUTIVE_BAD_BATCHES} lotes seguidos sem conseguir adicionar ninguém.`; break }
+  }
+
+  // Quem não chegou a ser processado (parada antecipada).
+  const done = new Set([...added, ...failed].map((p) => p.number))
+  plan.valid.filter((p) => !done.has(p.number)).forEach((p) => record(p, false, 'parado', 'Não processado: a criação foi interrompida por segurança.'))
+
+  let inviteLink = null
+  if (groupId) {
+    try {
+      const code = await sock.groupInviteCode(groupId)
+      if (code) inviteLink = `https://chat.whatsapp.com/${code}`
+    } catch {}
+  }
+
+  const result = {
+    groupId, name: plan.name, inviteLink, added, failed,
+    stoppedEarly: !!stopReason, stopReason, finishedAt: new Date().toISOString()
+  }
+  writeLog(result)
+  return result
+
+  async function addAndRecord(people) {
+    const res = await sock.groupParticipantsUpdate(groupId, people.map((p) => jids_(p)), 'add')
+    let ok = 0
+    const byDigits = new Map((res || []).map((r) => [digitsOf(r.jid), String(r.status)]))
+    for (const p of people) {
+      const st = byDigits.get(digitsOf(jids_(p))) ?? byDigits.get(p.number)
+      if (st === '200' || st === '409') { record(p, true); ok++ } // 409 = já está no grupo
+      else record(p, false, st ?? 'sem resposta', st ? reasonFor(Number(st)) : 'O WhatsApp não respondeu sobre esta pessoa.')
+    }
+    return ok
+  }
+  function jids_(p) { return p._jid || `${p.number}@s.whatsapp.net` }
+}
+
+/** Registra em output/log_criacao.csv (acumulativo) e guarda o último resultado. */
+function writeLog(result) {
+  const file = path.join(OUTPUT_DIR, 'log_criacao.csv')
+  let prev = []
+  try {
+    prev = fs.readFileSync(file, 'utf8').replace(/^﻿/, '').trim().split(/\r?\n/).slice(1)
+  } catch {}
+  const when = new Date(result.finishedAt).toLocaleString('pt-BR')
+  const rows = [
+    ...result.added.map((p) => [when, result.name, p.number, p.name, 'adicionado', '', '']),
+    ...result.failed.map((p) => [when, result.name, p.number, p.name, 'falhou', p.reason, p.code])
+  ]
+  writeCsv(file, ['data_hora', 'grupo', 'numero', 'nome', 'resultado', 'motivo', 'codigo'], rows)
+  if (prev.length) { // acrescenta o histórico anterior depois das linhas novas
+    fs.appendFileSync(file, prev.join('\r\n') + '\r\n', 'utf8')
+  }
+  fs.writeFileSync(path.join(OUTPUT_DIR, 'ultima_criacao.json'), JSON.stringify(result))
+}
+
+export function readLastCreation() {
+  try { return JSON.parse(fs.readFileSync(path.join(OUTPUT_DIR, 'ultima_criacao.json'), 'utf8')) } catch { return null }
+}

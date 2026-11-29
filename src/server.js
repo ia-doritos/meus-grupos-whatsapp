@@ -6,16 +6,18 @@ import path from 'node:path'
 import { spawn } from 'node:child_process'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
+import { randomUUID } from 'node:crypto'
 import { connect, closeQuietly, hasSession, sleep, AUTH_DIR, OUTPUT_DIR } from './connection.js'
 import { createContactsStore } from './contacts-store.js'
 import { runExtraction, writeOutputs, writeSelection, readLastResult, normalizeNumber } from './extract.js'
+import { buildPlan, createGroup, readLastCreation } from './group.js'
 
 const require = createRequire(import.meta.url)
 const QRCode = require('qrcode-terminal/vendor/QRCode')
 const QRErrorCorrectLevel = require('qrcode-terminal/vendor/QRCode/QRErrorCorrectLevel')
 
 const PUBLIC_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'public')
-const DOWNLOADS = ['planilha_unificada.xlsx', 'contatos_unicos.csv', 'resumo_grupos.csv', 'sem_numero.csv']
+const DOWNLOADS = ['planilha_unificada.xlsx', 'contatos_unicos.csv', 'resumo_grupos.csv', 'sem_numero.csv', 'log_criacao.csv']
 // Planilhas geradas por seleção de grupos: planilha_<rótulo>_<data>.xlsx, sempre direto em output/.
 const isSelectionFile = (f) => /^planilha_[A-Za-z0-9_-]+\.xlsx$/.test(f)
 
@@ -23,7 +25,7 @@ const isSelectionFile = (f) => /^planilha_[A-Za-z0-9_-]+\.xlsx$/.test(f)
 let contacts = createContactsStore()
 let sock = null
 const state = {
-  phase: 'idle', // idle | connecting | waiting_scan | syncing | ready | extracting | error
+  phase: 'idle', // idle | connecting | waiting_scan | syncing | ready | extracting | creating | error
   qrSvg: null,
   pairingCode: null,
   me: null,
@@ -44,7 +46,7 @@ function qrToSvg(text) {
 const connectOpts = () => ({ onSocket: (s) => contacts.bind(s) })
 
 async function startConnect(phone) {
-  if (['connecting', 'waiting_scan', 'syncing', 'ready', 'extracting'].includes(state.phase)) return
+  if (['connecting', 'waiting_scan', 'syncing', 'ready', 'extracting', 'creating'].includes(state.phase)) return
   const isNew = !hasSession()
   Object.assign(state, { phase: 'connecting', error: null, qrSvg: null, pairingCode: null })
   try {
@@ -70,6 +72,37 @@ async function startConnect(phone) {
   } catch (err) {
     contacts.save()
     setError(err.message)
+  }
+}
+
+// ---------- criação de grupo (única escrita no WhatsApp) ----------
+const previews = new Map() // previewId -> { plan, at }
+const PREVIEW_TTL_MS = 15 * 60 * 1000
+
+function makePreview({ name, numbers }) {
+  const last = readLastResult()
+  const names = Object.fromEntries((last?.unicos || []).map((r) => [r[0], r[1]]))
+  const plan = buildPlan({ name, numbers, me: state.me?.number || last?.me || '', names })
+  const previewId = randomUUID()
+  previews.set(previewId, { plan, at: Date.now() })
+  return {
+    previewId, name: plan.name, total: plan.valid.length, batches: plan.batches.length,
+    batchSize: plan.batchSize, estimatedMinutes: plan.estimatedMinutes, invalid: plan.invalid, warning: plan.warning
+  }
+}
+
+async function startCreate(previewId) {
+  const p = previews.get(previewId)
+  previews.delete(previewId) // cada simulação vale para uma criação só
+  state.phase = 'creating'
+  state.progress = { step: 'Começando...', current: 0, total: p.plan.valid.length }
+  try {
+    await createGroup({ sock, plan: p.plan, onProgress: (x) => { state.progress = x } })
+    state.phase = 'ready'
+    state.progress = null
+  } catch (err) {
+    state.progress = null
+    setError('A criação do grupo falhou: ' + err.message)
   }
 }
 
@@ -169,7 +202,24 @@ const server = http.createServer(async (req, res) => {
       if (!Array.isArray(groupIds) || !groupIds.length) return json(res, 400, { error: 'Marque pelo menos um grupo.' })
       return json(res, 200, { file: writeSelection(last, groupIds) })
     }
+    if (req.method === 'POST' && url.pathname === '/api/group/preview') {
+      // Modo simulação: só mostra o que seria feito. Não acessa o WhatsApp.
+      try { return json(res, 200, makePreview(await readBody(req))) } catch (err) { return json(res, 400, { error: err.message }) }
+    }
+    if (req.method === 'POST' && url.pathname === '/api/group/create') {
+      const { previewId, confirm } = await readBody(req)
+      if (confirm !== true) return json(res, 400, { error: 'Confirmação ausente.' })
+      const p = previews.get(previewId)
+      if (!p || Date.now() - p.at > PREVIEW_TTL_MS) return json(res, 400, { error: 'A conferência expirou. Clique em "Conferir antes de criar" de novo.' })
+      if (state.phase !== 'ready' || !sock) return json(res, 400, { error: 'Conecte seu WhatsApp antes de criar o grupo.' })
+      startCreate(previewId)
+      return json(res, 200, { ok: true })
+    }
+    if (req.method === 'GET' && url.pathname === '/api/group/last') {
+      return json(res, 200, readLastCreation())
+    }
     if (req.method === 'POST' && url.pathname === '/api/disconnect') {
+      if (state.phase === 'creating') return json(res, 409, { error: 'Aguarde a criação do grupo terminar.' })
       const { forget } = await readBody(req)
       await disconnect(!!forget)
       return json(res, 200, { ok: true })

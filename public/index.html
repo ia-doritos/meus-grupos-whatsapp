@@ -41,7 +41,7 @@
   .code { font: 700 46px/1.2 ui-monospace, Consolas, monospace; letter-spacing: 6px; background: #fff; border: 2px dashed var(--green);
           border-radius: 12px; padding: 18px; text-align: center; }
   label { display: block; font-weight: 600; margin: 14px 0 6px; }
-  input[type=tel], input[type=search] { width: 100%; max-width: 420px; font-size: 22px; padding: 14px 16px; border: 2px solid var(--line); border-radius: 12px; }
+  input[type=tel], input[type=search], input[type=text] { width: 100%; max-width: 420px; font-size: 22px; padding: 14px 16px; border: 2px solid var(--line); border-radius: 12px; }
   .spinner { width: 46px; height: 46px; border: 6px solid #cfe6d8; border-top-color: var(--green); border-radius: 50%; animation: spin 1s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
   .loading { display: flex; gap: 18px; align-items: center; }
@@ -67,6 +67,13 @@
   .group-item .gcount { color: var(--muted); white-space: nowrap; }
   .sel-summary { font-size: 21px; font-weight: 600; margin-top: 14px; }
   h3 { font-size: 22px; margin: 26px 0 6px; }
+  .invite { font: 600 20px/1.4 ui-monospace, Consolas, monospace; background: #fff; border: 2px dashed var(--green); border-radius: 12px; padding: 14px 16px; word-break: break-all; }
+  .person-list { list-style: none; padding: 0; margin: 8px 0; border: 1px solid var(--line); border-radius: 12px; }
+  .person-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+  .person-list li:last-child { border-bottom: 0; }
+  .person-list .who { flex: 1; min-width: 200px; }
+  .person-list .why { color: var(--muted); font-size: 17px; display: block; }
+  .btn-small { min-height: 48px; font-size: 17px; padding: 0 16px; }
   .hidden { display: none !important; }
   footer { margin-top: 28px; }
   @media (max-width: 720px) { .connect-grid { grid-template-columns: 1fr; } .btn { width: 100%; } h2 { font-size: 23px; } }
@@ -92,7 +99,7 @@
   <!-- 1. Conectar -->
   <section class="card hidden" id="s-connect">
     <h2>1. Conecte seu WhatsApp</h2>
-    <p class="muted">Este programa só <b>lê</b> os participantes dos seus grupos. Ele não envia mensagens e não muda nada no WhatsApp.</p>
+    <p class="muted">Este programa <b>lê</b> os participantes dos seus grupos e não envia mensagens. A única coisa que ele cria no WhatsApp é um grupo novo, e só se você pedir e confirmar.</p>
     <div class="btn-row">
       <button class="btn btn-main" id="btn-qr">Conectar com QR code</button>
       <button class="btn btn-light" id="btn-show-phone">Prefiro usar um código pelo número</button>
@@ -195,6 +202,68 @@
     <div class="btn-row"><button class="btn btn-light" id="btn-again">Ler os grupos de novo</button></div>
   </section>
 
+  <!-- 4. Criar grupo (opcional) -->
+  <section class="card hidden" id="s-group">
+    <h2>4. Criar um grupo novo (opcional)</h2>
+    <p class="muted">As pessoas abaixo vêm dos grupos marcados acima. Desmarque quem não deve entrar no grupo novo.
+      O programa adiciona 10 pessoas de cada vez, com pausas entre elas, e para sozinho se perceber sinal de bloqueio.</p>
+    <div class="notice warn">Criar grupos é a ação de maior risco para o seu número. Na primeira vez, faça um teste com 2 ou 3 pessoas conhecidas.</div>
+    <div class="notice hidden" id="group-need-conn">Para criar o grupo, conecte seu WhatsApp no passo 1.</div>
+    <label for="people-search">Procurar pessoa</label>
+    <input type="search" id="people-search" placeholder="Nome ou número">
+    <div class="btn-row" style="margin-top:12px">
+      <button class="btn btn-light" id="btn-people-all">Marcar todas</button>
+      <button class="btn btn-light" id="btn-people-none">Desmarcar todas</button>
+    </div>
+    <div class="groups" id="people" role="group" aria-label="Pessoas do grupo novo"></div>
+    <p class="sel-summary" id="people-summary" aria-live="polite"></p>
+    <label for="group-name">Como o grupo vai se chamar?</label>
+    <input type="text" id="group-name" maxlength="100" placeholder="Ex.: Família Silva">
+    <div class="btn-row"><button class="btn btn-main" id="btn-preview">Conferir antes de criar</button></div>
+    <p class="notice error hidden" id="group-error"></p>
+    <div class="hidden" id="preview-box">
+      <div class="notice" id="preview-text" aria-live="polite"></div>
+      <div class="notice warn hidden" id="preview-warning"></div>
+      <div class="hidden" id="preview-invalid"><p><b>Ficarão de fora:</b></p><ul id="preview-invalid-list"></ul></div>
+      <div class="btn-row">
+        <button class="btn btn-main" id="btn-create-yes">Sim, criar o grupo</button>
+        <button class="btn btn-light" id="btn-create-no">Não, voltar</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4b. Criando -->
+  <section class="card hidden" id="s-creating" aria-live="polite">
+    <div class="loading"><div class="spinner" aria-hidden="true"></div><div style="flex:1">
+      <h2>Criando o grupo...</h2>
+      <p class="muted" id="create-step">Começando...</p>
+      <div class="bar"><div id="create-bar"></div></div>
+      <p>Pode deixar esta página aberta. Não feche a janela preta do programa.</p>
+    </div></div>
+  </section>
+
+  <!-- 4c. Resultado da criação -->
+  <section class="card hidden" id="s-group-result">
+    <h2 id="gr-title"></h2>
+    <p class="muted" id="gr-when"></p>
+    <div class="notice warn hidden" id="gr-stopped"></div>
+    <div id="gr-invite-box" class="hidden">
+      <h3>Link de convite do grupo</h3>
+      <div class="invite" id="gr-invite"></div>
+      <div class="btn-row"><button class="btn btn-light" id="btn-copy-invite">Copiar link</button></div>
+    </div>
+    <div id="gr-failed-box" class="hidden">
+      <h3 id="gr-failed-title"></h3>
+      <p class="muted">O WhatsApp não deixou adicionar estas pessoas. Mande o link de convite: o botão abre o <b>seu</b> WhatsApp com a mensagem pronta, e você mesmo aperta enviar.</p>
+      <ul class="person-list" id="gr-failed"></ul>
+    </div>
+    <h3 id="gr-added-title"></h3>
+    <ul class="person-list" id="gr-added"></ul>
+    <div class="btn-row">
+      <a class="btn btn-light" href="/api/download?f=log_criacao.csv">Baixar o registro (CSV)</a>
+    </div>
+  </section>
+
   <footer class="hidden" id="footer">
     <div class="card">
       <h2 style="font-size:21px">Conexão</h2>
@@ -209,11 +278,17 @@
 
 <script>
 const $ = (id) => document.getElementById(id)
-const SECTIONS = ['s-error', 's-connect', 's-scan', 's-wait', 's-ready', 's-extracting', 's-result']
+const SECTIONS = ['s-error', 's-connect', 's-scan', 's-wait', 's-ready', 's-extracting', 's-result', 's-group', 's-creating', 's-group-result']
 let lastExtractedAt = null
 let result = null
 let tab = 'unicos'
 let selected = new Set()
+let excluded = new Set() // pessoas desmarcadas para o grupo novo
+let lastCreation = null
+let lastCreationAt = null
+let previewId = null
+let isReady = false
+const extra = () => [...(result ? ['s-result', 's-group'] : []), ...(lastCreation ? ['s-group-result'] : [])]
 
 async function api(path, body) {
   const opt = body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
@@ -245,7 +320,9 @@ const STEPS_CODE = [
 async function tick() {
   let s
   try { s = await api('/api/state') } catch { $('pill').textContent = 'Programa fechado'; return }
-  const connected = ['syncing', 'ready', 'extracting'].includes(s.phase)
+  const connected = ['syncing', 'ready', 'extracting', 'creating'].includes(s.phase)
+  isReady = s.phase === 'ready'
+  $('group-need-conn').classList.toggle('hidden', isReady)
   $('pill').textContent = connected ? `Conectado: ${fmtPhone(s.me?.number)}` : s.phase === 'waiting_scan' ? 'Aguardando o celular' : 'Desconectado'
   $('footer').classList.toggle('hidden', !(connected || s.hasSession))
 
@@ -256,7 +333,7 @@ async function tick() {
     $('btn-qr').textContent = s.hasSession ? 'Conectar de novo' : 'Conectar com QR code'
     $('btn-show-phone').classList.toggle('hidden', s.hasSession)
     if (s.hasSession) $('phone-box').classList.add('hidden')
-    show('s-connect', ...(result ? ['s-result'] : []))
+    show('s-connect', ...extra())
   } else if (s.phase === 'connecting') {
     $('wait-title').textContent = 'Conectando...'
     $('wait-text').textContent = 'Aguarde alguns segundos.'
@@ -278,14 +355,19 @@ async function tick() {
     show('s-wait')
   } else if (s.phase === 'ready') {
     $('ready-who').innerHTML = `Conectado como <b>${escapeHtml(s.me?.name || '')}</b> ${fmtPhone(s.me?.number)}.`
-    show('s-ready', ...(result ? ['s-result'] : []))
+    show('s-ready', ...extra())
   } else if (s.phase === 'extracting') {
     const p = s.progress || {}
     $('extract-step').textContent = p.total ? `${p.step} (${p.current} de ${p.total})` : (p.step || '')
     $('extract-bar').style.width = p.total ? `${Math.round((p.current / p.total) * 100)}%` : '8%'
     show('s-extracting')
+  } else if (s.phase === 'creating') {
+    const p = s.progress || {}
+    $('create-step').textContent = (p.step || '') + (p.total ? ` (${p.current} de ${p.total} pessoas processadas)` : '')
+    $('create-bar').style.width = p.total ? `${Math.max(4, Math.round((p.current / p.total) * 100))}%` : '4%'
+    show('s-creating')
   }
-  if (s.phase === 'ready' || s.phase === 'idle') await loadResult()
+  if (s.phase === 'ready' || s.phase === 'idle') { await loadResult(); await loadCreation() }
 }
 
 function escapeHtml(t) { const d = document.createElement('div'); d.textContent = t ?? ''; return d.innerHTML }
@@ -345,6 +427,69 @@ function renderSelection() {
   $('btn-download-sel').style.opacity = v.porGrupo.length ? 1 : .5
   $('sel-error').classList.add('hidden')
   renderTable()
+  renderPeople()
+}
+
+// ---------- grupo novo ----------
+const chosenNumbers = () => view().unicos.map((r) => r[0]).filter((n) => !excluded.has(n))
+function hidePreview() { previewId = null; $('preview-box').classList.add('hidden'); $('group-error').classList.add('hidden') }
+
+function renderPeople() {
+  if (!result) return
+  const q = $('people-search').value.trim().toLowerCase()
+  const qd = q.replace(/\D/g, '')
+  const all = view().unicos
+  const box = $('people'); box.innerHTML = ''
+  all.filter((r) => !q || (r[1] || '').toLowerCase().includes(q) || (qd && r[0].includes(qd))).slice(0, 1000).forEach((r) => {
+    const lab = document.createElement('label'); lab.className = 'group-item'
+    const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !excluded.has(r[0])
+    cb.onchange = () => { cb.checked ? excluded.delete(r[0]) : excluded.add(r[0]); updatePeopleSummary(); hidePreview() }
+    const n = document.createElement('span'); n.className = 'gname'; n.textContent = r[1] || '(sem nome)'
+    const c = document.createElement('span'); c.className = 'gcount'; c.textContent = fmtPhone(r[0])
+    lab.append(cb, n, c); box.appendChild(lab)
+  })
+  if (!box.children.length) box.innerHTML = '<p style="padding:12px 16px">Ninguém encontrado.</p>'
+  updatePeopleSummary()
+}
+function updatePeopleSummary() {
+  const n = chosenNumbers().length
+  $('people-summary').textContent = `${n} pessoa${n === 1 ? '' : 's'} escolhida${n === 1 ? '' : 's'} para o grupo novo`
+  $('btn-preview').disabled = n === 0
+  $('btn-preview').style.opacity = n ? 1 : .5
+}
+
+async function loadCreation() {
+  const c = await api('/api/group/last')
+  if (!c || c.finishedAt === lastCreationAt) return
+  lastCreation = c; lastCreationAt = c.finishedAt
+  $('gr-title').textContent = c.groupId ? `Grupo "${c.name}" criado — ${c.added.length} pessoa(s) entraram` : `O grupo "${c.name}" não foi criado`
+  $('gr-when').textContent = `Em ${new Date(c.finishedAt).toLocaleString('pt-BR')}.`
+  $('gr-stopped').classList.toggle('hidden', !c.stoppedEarly)
+  $('gr-stopped').textContent = `Paramos por segurança: ${c.stopReason} ${c.groupId ? `O grupo ficou com ${c.added.length} pessoa(s). ` : ''}Recomendamos esperar até amanhã antes de tentar de novo.`
+  $('gr-invite-box').classList.toggle('hidden', !c.inviteLink)
+  $('gr-invite').textContent = c.inviteLink || ''
+  const failedList = $('gr-failed'); failedList.innerHTML = ''
+  c.failed.forEach((f) => {
+    const li = document.createElement('li')
+    const who = document.createElement('span'); who.className = 'who'
+    who.textContent = `${f.name || '(sem nome)'} — ${fmtPhone(f.number)}`
+    const why = document.createElement('span'); why.className = 'why'; why.textContent = f.reason; who.appendChild(why)
+    li.appendChild(who)
+    if (c.inviteLink && f.code !== '404') {
+      const a = document.createElement('a'); a.className = 'btn btn-light btn-small'; a.target = '_blank'; a.rel = 'noopener'
+      a.textContent = 'Mandar convite pelo meu WhatsApp'
+      a.href = `https://wa.me/${f.number}?text=${encodeURIComponent(`Oi! Criei o grupo "${c.name}" no WhatsApp e quero te convidar. Para entrar, é só tocar no link: ${c.inviteLink}`)}`
+      li.appendChild(a)
+    }
+    failedList.appendChild(li)
+  })
+  $('gr-failed-box').classList.toggle('hidden', !c.failed.length)
+  $('gr-failed-title').textContent = `Não entraram (${c.failed.length})`
+  $('gr-added-title').textContent = `Entraram (${c.added.length})`
+  const addedList = $('gr-added'); addedList.innerHTML = ''
+  c.added.forEach((p) => { const li = document.createElement('li'); li.textContent = `${p.name || '(sem nome)'} — ${fmtPhone(p.number)}`; addedList.appendChild(li) })
+  if (!c.added.length) addedList.innerHTML = '<li>Ninguém.</li>'
+  tick()
 }
 
 function renderTable() {
@@ -388,6 +533,40 @@ $('btn-forget').onclick = async () => {
   await api('/api/disconnect', { forget: true }); tick()
 }
 $('search').oninput = renderTable
+$('people-search').oninput = renderPeople
+$('group-name').oninput = hidePreview
+$('btn-people-all').onclick = () => { excluded.clear(); renderPeople(); hidePreview() }
+$('btn-people-none').onclick = () => { view().unicos.forEach((r) => excluded.add(r[0])); renderPeople(); hidePreview() }
+$('btn-preview').onclick = async () => {
+  hidePreview()
+  const r = await api('/api/group/preview', { name: $('group-name').value, numbers: chosenNumbers() })
+  if (r.error) { $('group-error').textContent = r.error; $('group-error').classList.remove('hidden'); return }
+  previewId = r.previewId
+  $('preview-text').textContent = `Vamos criar o grupo "${r.name}" com ${r.total} pessoa${r.total === 1 ? '' : 's'}. ` +
+    `Vamos adicionar ${r.batchSize} de cada vez, em ${r.batches} etapa${r.batches === 1 ? '' : 's'}, com pausas entre elas. ` +
+    `Leva cerca de ${r.estimatedMinutes} minuto${r.estimatedMinutes === 1 ? '' : 's'}. Nada foi criado ainda.`
+  $('preview-warning').classList.toggle('hidden', !r.warning); $('preview-warning').textContent = r.warning || ''
+  $('preview-invalid').classList.toggle('hidden', !r.invalid.length)
+  $('preview-invalid-list').innerHTML = ''
+  r.invalid.forEach((i) => { const li = document.createElement('li'); li.textContent = `${fmtPhone(i.number) || i.number}: ${i.reason}`; $('preview-invalid-list').appendChild(li) })
+  $('btn-create-yes').disabled = !isReady; $('btn-create-yes').style.opacity = isReady ? 1 : .5
+  $('preview-box').classList.remove('hidden')
+  $('preview-box').scrollIntoView({ behavior: 'smooth', block: 'center' })
+}
+$('btn-create-no').onclick = hidePreview
+$('btn-create-yes').onclick = async () => {
+  if (!previewId) return
+  if (!confirm('Tem certeza?\n\nDepois de criado, o grupo aparece no WhatsApp de todas essas pessoas.')) return
+  const r = await api('/api/group/create', { previewId, confirm: true })
+  hidePreview()
+  if (r.error) { $('group-error').textContent = r.error; $('group-error').classList.remove('hidden'); return }
+  window.scrollTo({ top: 0, behavior: 'smooth' }); tick()
+}
+$('btn-copy-invite').onclick = async () => {
+  try { await navigator.clipboard.writeText(lastCreation.inviteLink); $('btn-copy-invite').textContent = 'Link copiado!' }
+  catch { $('btn-copy-invite').textContent = 'Selecione o link e copie' }
+  setTimeout(() => { $('btn-copy-invite').textContent = 'Copiar link' }, 3000)
+}
 $('group-search').oninput = renderGroups
 $('btn-all').onclick = () => { result.porGrupo.forEach((g) => selected.add(g.id)); renderGroups(); renderSelection() }
 $('btn-none').onclick = () => { selected.clear(); renderGroups(); renderSelection() }
