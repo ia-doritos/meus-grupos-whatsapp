@@ -1,15 +1,16 @@
 # Meus Grupos do WhatsApp
 
 Lê os participantes dos seus grupos do WhatsApp e gera uma planilha organizada, sem duplicados.
-Roda **no seu computador**, com uma tela simples no navegador. Ler os grupos é **somente leitura**. A única ação que escreve no WhatsApp é **criar um grupo novo**, e só depois de você conferir e confirmar. O programa nunca envia mensagens nem altera grupos existentes.
+Roda **no seu computador**, com uma tela simples no navegador. Ler os grupos é **somente leitura**. Criar grupos ou comunidades e enviar mensagens só acontece quando você escolhe, confere e confirma. O programa nunca altera grupos existentes.
 
 ## ⬇️ Baixar
 
-**[Baixar o instalador para Windows (versão mais recente, 1.0.2, 29 MB)](https://github.com/ia-doritos/meus-grupos-whatsapp/raw/main/download/MeusGrupos-Instalador.exe)**
+**[Baixar o instalador para Windows (versão mais recente, 1.1.0, 29 MB)](https://github.com/ia-doritos/meus-grupos-whatsapp/raw/main/download/MeusGrupos-Instalador.exe)**
 
-SHA-256 (1.0.2): `050b5e1fd8145e4c78cc9158cd4a21f0f516c2a7a375bff07fe18c8851ab6b7f`
+SHA-256 (1.1.0): `48e83a72e3c1fc3edd25b30285aeedd2c369db7c1f43d9d417d3a5bb4280283f`
 
-Novidades da 1.0.2: tela nova, em passo a passo (conectar → ler → escolher grupos → planilha → criar grupo).
+Novidades da 1.1.0: criar **comunidade** (números dos membros escondidos), **mensagem individual**, enviar mensagem depois de criar, e **modelos de mensagem**.
+Na 1.0.2: tela nova, em passo a passo (conectar → ler → escolher grupos → planilha → criar grupo).
 Na 1.0.1: escolher grupos para a planilha e criar um grupo novo.
 Para atualizar, basta instalar por cima: a conexão do WhatsApp e as planilhas são mantidas.
 
@@ -70,7 +71,21 @@ O navegador abre sozinho em **http://localhost:3000** (se não abrir, digite ess
 Deixe a janela do terminal aberta enquanto usa a tela. Para sair, feche a janela ou aperte `Ctrl+C`.
 Nas próximas vezes, basta rodar `npm start`: a conexão fica salva e não pede QR.
 
-## Criar um grupo novo (opcional)
+## Enviar: comunidade, mensagem individual ou grupo (opcional)
+
+Na etapa **5. Enviar**, escolha como falar com as pessoas:
+
+| Forma | O que a pessoa vê | Quando usar |
+|---|---|---|
+| **Comunidade** (recomendado para sigilo) | Só os administradores. O WhatsApp esconde os números dos membros no grupo de avisos e só vocês postam. Ela ainda vê quantos membros existem. | Pesquisas e avisos em que ninguém deve ver quem mais participa. |
+| **Mensagem individual** | Recebe no privado, sem saber quem mais recebeu. | Poucas pessoas. Limite de 50 por vez, uma mensagem a cada 25–60 s. **É a forma com mais risco de bloqueio.** |
+| **Grupo comum** | Todos os participantes. | Quando todos podem se ver e conversar. |
+
+Você pode escolher uma **mensagem** (por exemplo, o link do Google Forms). No grupo e na comunidade, ela é postada depois que todos forem adicionados; na individual, cada pessoa recebe a sua, com `{nome}` trocado pelo primeiro nome.
+
+**Modelos de mensagem:** no topo da tela, em "Modelos de mensagem", você cria, edita, duplica e apaga mensagens prontas. Variáveis: `{nome}` (só no individual), `{nome_do_grupo}`, `{data}`. Os modelos ficam em `data/modelos.json` e são mantidos nas atualizações.
+
+## Criar um grupo novo (detalhes)
 
 Na tela, depois de ler os grupos, vá até **4. Criar um grupo novo**:
 

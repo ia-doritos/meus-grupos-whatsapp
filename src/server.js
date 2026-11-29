@@ -10,7 +10,8 @@ import { randomUUID } from 'node:crypto'
 import { connect, closeQuietly, hasSession, sleep, AUTH_DIR, OUTPUT_DIR } from './connection.js'
 import { createContactsStore } from './contacts-store.js'
 import { runExtraction, writeOutputs, writeSelection, readLastResult, normalizeNumber } from './extract.js'
-import { buildPlan, createGroup, readLastCreation } from './group.js'
+import { buildPlan, buildIndividualPlan, createGroup, sendIndividual, readLastCreation } from './group.js'
+import { listTemplates, saveTemplate, deleteTemplate } from './templates.js'
 
 const require = createRequire(import.meta.url)
 const QRCode = require('qrcode-terminal/vendor/QRCode')
@@ -79,30 +80,37 @@ async function startConnect(phone) {
 const previews = new Map() // previewId -> { plan, at }
 const PREVIEW_TTL_MS = 15 * 60 * 1000
 
-function makePreview({ name, numbers }) {
+function makePreview({ kind = 'group', name, numbers, message = '' }) {
   const last = readLastResult()
   const names = Object.fromEntries((last?.unicos || []).map((r) => [r[0], r[1]]))
-  const plan = buildPlan({ name, numbers, me: state.me?.number || last?.me || '', names })
+  const me = state.me?.number || last?.me || ''
+  if (!['group', 'community', 'individual'].includes(kind)) throw new Error('Tipo inválido.')
+  const plan = kind === 'individual'
+    ? buildIndividualPlan({ numbers, me, names, message })
+    : buildPlan({ name, numbers, me, names })
   const previewId = randomUUID()
-  previews.set(previewId, { plan, at: Date.now() })
+  previews.set(previewId, { plan, kind, message, at: Date.now() })
   return {
-    previewId, name: plan.name, total: plan.valid.length, batches: plan.batches.length,
-    batchSize: plan.batchSize, estimatedMinutes: plan.estimatedMinutes, invalid: plan.invalid, warning: plan.warning
+    previewId, kind, name: plan.name, total: plan.valid.length, batches: plan.batches.length,
+    batchSize: plan.batchSize, estimatedMinutes: plan.estimatedMinutes, invalid: plan.invalid, warning: plan.warning,
+    hasMessage: !!String(message).trim(), sample: plan.sample || null
   }
 }
 
 async function startCreate(previewId) {
   const p = previews.get(previewId)
-  previews.delete(previewId) // cada simulação vale para uma criação só
+  previews.delete(previewId) // cada conferência vale para uma execução só
   state.phase = 'creating'
   state.progress = { step: 'Começando...', current: 0, total: p.plan.valid.length }
+  const onProgress = (x) => { state.progress = x }
   try {
-    await createGroup({ sock, plan: p.plan, onProgress: (x) => { state.progress = x } })
+    if (p.kind === 'individual') await sendIndividual({ sock, plan: p.plan, message: p.message, onProgress })
+    else await createGroup({ sock, plan: p.plan, kind: p.kind, message: p.message, onProgress })
     state.phase = 'ready'
     state.progress = null
   } catch (err) {
     state.progress = null
-    setError('A criação do grupo falhou: ' + err.message)
+    setError('A operação falhou: ' + err.message)
   }
 }
 
@@ -213,6 +221,17 @@ const server = http.createServer(async (req, res) => {
       if (!p || Date.now() - p.at > PREVIEW_TTL_MS) return json(res, 400, { error: 'A conferência expirou. Clique em "Conferir antes de criar" de novo.' })
       if (state.phase !== 'ready' || !sock) return json(res, 400, { error: 'Conecte seu WhatsApp antes de criar o grupo.' })
       startCreate(previewId)
+      return json(res, 200, { ok: true })
+    }
+    if (req.method === 'GET' && url.pathname === '/api/templates') {
+      return json(res, 200, listTemplates())
+    }
+    if (req.method === 'POST' && url.pathname === '/api/templates') {
+      try { return json(res, 200, saveTemplate(await readBody(req))) } catch (err) { return json(res, 400, { error: err.message }) }
+    }
+    if (req.method === 'POST' && url.pathname === '/api/templates/delete') {
+      const { id } = await readBody(req)
+      deleteTemplate(id)
       return json(res, 200, { ok: true })
     }
     if (req.method === 'GET' && url.pathname === '/api/group/last') {

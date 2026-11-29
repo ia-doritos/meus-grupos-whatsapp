@@ -145,13 +145,30 @@
   .menu button:hover { background: var(--soft); }
   .menu .danger { color: var(--danger); }
 
+  .kinds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .kind { text-align: left; border: 1.5px solid var(--line); background: #fff; border-radius: 16px; padding: 16px; cursor: pointer; }
+  .kind:hover { border-color: #b9c6bf; }
+  .kind[aria-pressed=true] { border-color: var(--brand); background: var(--brand-soft); box-shadow: 0 0 0 1px var(--brand) inset; }
+  .kind b { display: block; font-size: 18px; margin: 4px 0; }
+  .kind span { color: var(--muted); font-size: 15px; display: block; }
+  .kind .tag { display: inline-block; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--brand); color: #fff; margin-top: 8px; }
+  .kind .tag.risk { background: #b54708; }
+  select { width: 100%; font: inherit; font-size: 18px; padding: 14px 16px; border: 1.5px solid var(--line); border-radius: 14px; background: #fff; }
+  textarea { width: 100%; font: inherit; font-size: 17px; padding: 14px 16px; border: 1.5px solid var(--line); border-radius: 14px; min-height: 160px; resize: vertical; }
+  .bubble { background: #dcf8c6; border-radius: 12px 12px 12px 2px; padding: 12px 14px; white-space: pre-wrap; overflow-wrap: anywhere; max-width: 520px; font-size: 16px; box-shadow: 0 1px 1px rgba(0,0,0,.08); }
+  .chat { background: #efeae2; border-radius: 14px; padding: 16px; }
+  .tpl { display: flex; gap: 12px; align-items: flex-start; padding: 16px 18px; border-bottom: 1px solid var(--line); }
+  .tpl:last-child { border-bottom: 0; }
+  .tpl .t { flex: 1; min-width: 0; }
+  .tpl .t p { margin: 4px 0 0; color: var(--muted); font-size: 15px; white-space: pre-wrap; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
   .hidden { display: none !important; }
 
   @media (max-width: 720px) {
     body { font-size: 17px; }
     .panel { padding: 22px 18px; border-radius: 16px; }
     h1 { font-size: 26px; }
-    .options, .connect { grid-template-columns: 1fr; }
+    .options, .connect, .kinds { grid-template-columns: 1fr; }
+    #nav-models { font-size: 14px; }
     .qr { width: 100%; height: auto; aspect-ratio: 1; max-width: 320px; margin: 0 auto; }
     .stats { grid-template-columns: 1fr 1fr; }
     .stepper .lbl { display: none; }
@@ -166,6 +183,8 @@
 <header class="topbar">
   <div class="container">
     <div class="brand"><div class="logo" aria-hidden="true">👥</div><span>Meus Grupos</span></div>
+    <div class="spacer"></div>
+    <button class="btn-link" id="nav-models" style="margin-right:6px">Modelos de mensagem</button>
     <button class="chip" id="chip" aria-haspopup="true"><span class="dot"></span><span id="chip-text">Desconectado</span></button>
     <div class="menu hidden" id="menu" role="menu">
       <button id="m-disconnect" role="menuitem">Desconectar<br><span class="muted small">mantém salvo neste computador</span></button>
@@ -202,7 +221,7 @@ function modal({ title, text, ok = 'Confirmar', cancel = 'Cancelar', danger = fa
   })
 }
 
-const STEPS = ['Conectar', 'Ler grupos', 'Escolher grupos', 'Planilha', 'Criar grupo']
+const STEPS = ['Conectar', 'Ler grupos', 'Escolher grupos', 'Planilha', 'Enviar']
 let S = {}
 let step = 0
 let connectMode = null
@@ -212,6 +231,7 @@ let selected = new Set()
 let excluded = new Set()
 let groupQuery = '', peopleQuery = '', tableQuery = '', tab = 'unicos'
 let groupName = '', createView = 'people'
+let kind = 'community', templates = [], tplId = '', msgText = '', editing = null, prevStep = 0
 let lastKey = ''
 
 const connected = () => ['syncing', 'ready', 'extracting', 'creating'].includes(S.phase)
@@ -235,6 +255,7 @@ function view() {
 const chosen = () => view().unicos.filter((r) => !excluded.has(r[0]))
 
 async function tick() {
+  if (!templates.loaded) { try { templates = await api('/api/templates'); templates.loaded = true } catch {} }
   try { S = await api('/api/state') } catch { $('chip-text').textContent = 'Programa fechado'; return }
   if (S.phase === 'ready' || S.phase === 'idle') {
     const r = await api('/api/result')
@@ -248,9 +269,11 @@ async function tick() {
     if (c && c.finishedAt !== creationAt) { creation = c; creationAt = c.finishedAt }
   }
   const p = S.phase
+  if (step === 5 && !busy()) { render(); return }
   if (['connecting', 'waiting_scan', 'syncing', 'error'].includes(p) || (p === 'idle' && !result)) step = 0
   else if (p === 'extracting') step = 1
   else if (p === 'creating') { step = 4; createView = 'done' }
+  if (step === 5 && busy()) step = p === 'creating' ? 4 : step
   else if (p === 'ready' && !result) step = 1
   render()
 }
@@ -262,17 +285,17 @@ function render() {
   const maxStep = result ? 4 : (S.phase === 'ready' ? 1 : 0)
   $('stepper').innerHTML = STEPS.map((t, i) => `<li><button data-step="${i}" ${i > maxStep || busy() ? 'disabled' : ''} class="${i < step ? 'done' : i === step ? 'current' : ''}" ${i === step ? 'aria-current="step"' : ''}>
       <div class="bar"></div><span class="lbl">${i + 1}. ${t}</span></button></li>`).join('')
-  const key = JSON.stringify([step, S.phase, connectMode, S.qrSvg?.length, S.pairingCode, S.contactsCached, S.progress, S.error, resultAt, creationAt, createView, S.hasSession, on])
+  const key = JSON.stringify([kind, editing && editing.id, templates.length, step, S.phase, connectMode, S.qrSvg?.length, S.pairingCode, S.contactsCached, S.progress, S.error, resultAt, creationAt, createView, S.hasSession, on])
   if (key === lastKey) return
   lastKey = key
-  ;[renderConnect, renderRead, renderGroups, renderSheet, renderCreate][step]()
+  ;[renderConnect, renderRead, renderGroups, renderSheet, renderCreate, renderModels][step]()
 }
 function setPanel(html) { $('panel').innerHTML = ''; $('panel').append(h(html)) }
 function setBar(html) {
   if (!html) { $('actionbar').classList.add('hidden'); return }
   $('actionbar-inner').innerHTML = html; $('actionbar').classList.remove('hidden')
 }
-function go(n) { step = n; lastKey = ''; render(); window.scrollTo({ top: 0, behavior: 'smooth' }) }
+function go(n) { if (n !== 5) $('panel').onclick = null; step = n; lastKey = ''; render(); window.scrollTo({ top: 0, behavior: 'smooth' }) }
 const rerender = () => { lastKey = ''; render() }
 
 // ---------- 1. Conectar ----------
@@ -422,7 +445,7 @@ function renderSheet() {
   $('t-q').oninput = (e) => { tableQuery = e.target.value; drawTable() }
   document.querySelectorAll('.tab').forEach((b) => b.onclick = () => { tab = b.dataset.tab; document.querySelectorAll('.tab').forEach((x) => x.setAttribute('aria-selected', x === b)); drawTable() })
   drawTable()
-  setBar(`<button class="btn btn-ghost" id="b-back">← Grupos</button><span class="spacer"></span><button class="btn btn-ghost" id="b-create">Criar um grupo com essas pessoas →</button>`)
+  setBar(`<button class="btn btn-ghost" id="b-back">← Grupos</button><span class="spacer"></span><button class="btn btn-ghost" id="b-create">Enviar para essas pessoas →</button>`)
   $('b-back').onclick = () => go(2)
   $('b-create').onclick = () => { createView = 'people'; go(4) }
 }
@@ -442,31 +465,54 @@ function drawTable() {
   $('t-count').textContent = plural(rows.length, 'linha', 'linhas')
 }
 
-// ---------- 5. Criar grupo ----------
+// ---------- 5. Enviar ----------
+const KINDS = {
+  community: { t: 'Comunidade', d: 'Cada pessoa vê só os administradores. Os números dos membros ficam escondidos e só vocês postam.', tag: 'Sigilo' },
+  individual: { t: 'Mensagem individual', d: 'Cada pessoa recebe no privado e não sabe quem mais recebeu. Até 50 por vez, devagar.', tag: 'Maior risco', risk: true },
+  group: { t: 'Grupo comum', d: 'Todos veem todos os participantes e podem conversar.', tag: null }
+}
+const tplText = () => (templates.find((t) => t.id === tplId) || {}).texto || ''
 function renderCreate() {
   if (S.phase === 'creating') {
     const p = S.progress || {}
     const pct = p.total ? Math.max(4, Math.round((p.current / p.total) * 100)) : 4
-    setPanel(`<div class="loading"><div class="spinner"></div><h1>Criando o grupo...</h1><p class="lead">${esc(p.step || 'Começando...')}</p>
+    setPanel(`<div class="loading"><div class="spinner"></div><h1>Trabalhando...</h1><p class="lead">${esc(p.step || 'Começando...')}</p>
       <div class="progress"><div style="width:${pct}%"></div></div>
       <p class="muted" style="margin-top:18px">${p.total ? `${p.current} de ${p.total} pessoas processadas · ` : ''}Não feche a janela preta do programa.</p></div>`)
     setBar(null); return
   }
   if (createView === 'done' && creation) return renderCreation()
-
-  setPanel(`<p class="kicker">Etapa 5 de 5 · opcional</p><h1>Criar um grupo novo</h1>
-    <p class="lead">Dê um nome e escolha quem entra. Antes de criar, você confere tudo.</p>
-    ${connected() ? '' : '<div class="note info">Para criar o grupo, conecte seu WhatsApp primeiro (etapa 1).</div>'}
-    <label class="field" for="g-name">Nome do grupo</label>
-    <input type="text" id="g-name" maxlength="100" placeholder="Ex.: Família Silva" value="${esc(groupName)}">
-    <h2>Quem entra</h2>
+  const ind = kind === 'individual'
+  setPanel(`<p class="kicker">Etapa 5 de 5 · opcional</p><h1>Como você quer falar com essas pessoas?</h1>
+    <p class="lead">Escolha a forma, quem recebe e a mensagem. Antes de executar, você confere tudo.</p>
+    ${connected() ? '' : '<div class="note info">Para enviar, conecte seu WhatsApp primeiro (etapa 1).</div>'}
+    <div class="kinds" role="group" aria-label="Forma de envio">${Object.entries(KINDS).map(([k, v]) =>
+      `<button class="kind" data-kind="${k}" aria-pressed="${kind === k}"><b>${v.t}</b><span>${v.d}</span>${v.tag ? `<em class="tag ${v.risk ? 'risk' : ''}">${v.tag}</em>` : ''}</button>`).join('')}</div>
+    ${kind === 'community' ? '<div class="note info small">As pessoas entram no <b>grupo de avisos</b> da comunidade, onde o WhatsApp esconde o número dos membros. Elas ainda veem quantos membros existem. Faça um teste com 2 ou 3 pessoas antes da lista toda.</div>' : ''}
+    ${ind ? '' : `<label class="field" for="g-name">Nome ${kind === 'community' ? 'da comunidade' : 'do grupo'}</label>
+    <input type="text" id="g-name" maxlength="100" placeholder="Ex.: Pesquisa de clima 2026" value="${esc(groupName)}">`}
+    <h2>Mensagem ${ind ? '' : '<span class="muted small">(opcional)</span>'}</h2>
+    <div class="row" style="align-items:flex-end">
+      <div style="flex:1;min-width:240px"><select id="tpl" aria-label="Modelo">
+        <option value="">${ind ? 'Escolha um modelo ou escreva abaixo' : 'Não enviar mensagem'}</option>
+        ${templates.map((t) => `<option value="${esc(t.id)}" ${t.id === tplId ? 'selected' : ''}>${esc(t.nome)}</option>`).join('')}</select></div>
+      <button class="btn-link" id="b-models">Gerenciar modelos</button>
+    </div>
+    <textarea id="msg" placeholder="Escreva a mensagem (pode colar o link do Google Forms)" style="margin-top:10px">${esc(msgText)}</textarea>
+    <p class="muted small">Variáveis: ${ind ? '<code>{nome}</code> (primeiro nome da pessoa), ' : ''}<code>{nome_do_grupo}</code>, <code>{data}</code>.
+      ${ind ? '' : 'A mensagem é postada depois que todos forem adicionados.'}</p>
+    <h2>Quem recebe</h2>
     <div class="list-tools"><input type="search" id="p-q" placeholder="Procurar nome ou número" value="${esc(peopleQuery)}">
       <button class="btn-link" id="p-all">Marcar todas</button><button class="btn-link" id="p-none">Desmarcar todas</button></div>
     <div class="list" id="p-list"></div>
-    <div class="note warn">Criar grupos é a ação de maior risco para o seu número. Na primeira vez, teste com 2 ou 3 pessoas conhecidas.</div>
+    <div class="note warn">${ind ? 'Mandar a mesma mensagem para muitas pessoas no privado é o que mais leva o WhatsApp a bloquear números. O programa envia uma por vez, com 25 a 60 segundos entre elas, e para se notar bloqueio.' : 'Criar grupos e comunidades tem risco para o número. Na primeira vez, teste com 2 ou 3 pessoas conhecidas.'}</div>
     <div class="note error hidden" id="c-err"></div>
-    ${creation ? '<button class="btn-link" id="b-last">Ver o resultado do último grupo criado</button>' : ''}`)
-  $('g-name').oninput = (e) => { groupName = e.target.value }
+    ${creation ? '<button class="btn-link" id="b-last">Ver o resultado da última execução</button>' : ''}`)
+  document.querySelectorAll('.kind').forEach((b) => b.onclick = () => { kind = b.dataset.kind; rerender() })
+  if (!ind) $('g-name').oninput = (e) => { groupName = e.target.value }
+  $('tpl').onchange = (e) => { tplId = e.target.value; msgText = tplText(); $('msg').value = msgText; createBar() }
+  $('msg').oninput = (e) => { msgText = e.target.value; createBar() }
+  $('b-models').onclick = () => { prevStep = 4; editing = null; go(5) }
   $('p-q').oninput = (e) => { peopleQuery = e.target.value; drawPeople() }
   $('p-all').onclick = () => { excluded.clear(); drawPeople(); createBar() }
   $('p-none').onclick = () => { view().unicos.forEach((r) => excluded.add(r[0])); drawPeople(); createBar() }
@@ -485,22 +531,25 @@ function drawPeople() {
 }
 function createBar() {
   const n = chosen().length
-  setBar(`<button class="btn btn-ghost" id="b-back">← Planilha</button><div class="summary">${plural(n, 'pessoa escolhida', 'pessoas escolhidas')}<small>Entram 10 por vez, com pausas</small></div>
-    <button class="btn btn-primary" id="b-check" ${n && S.phase === 'ready' ? '' : 'disabled'}>Conferir e criar</button>`)
+  const ind = kind === 'individual'
+  const ok = n && S.phase === 'ready' && (!ind || msgText.trim())
+  setBar(`<button class="btn btn-ghost" id="b-back">← Planilha</button><div class="summary">${plural(n, 'pessoa escolhida', 'pessoas escolhidas')}<small>${KINDS[kind].t}${msgText.trim() ? ' · com mensagem' : ''}</small></div>
+    <button class="btn btn-primary" id="b-check" ${ok ? '' : 'disabled'}>Conferir</button>`)
   $('b-back').onclick = () => go(3)
   $('b-check').onclick = checkAndCreate
 }
 async function checkAndCreate() {
   $('c-err').classList.add('hidden')
-  const r = await api('/api/group/preview', { name: groupName, numbers: chosen().map((x) => x[0]) })
+  const r = await api('/api/group/preview', { kind, name: groupName, numbers: chosen().map((x) => x[0]), message: msgText })
   if (r.error) { $('c-err').textContent = r.error; $('c-err').classList.remove('hidden'); $('c-err').scrollIntoView({ block: 'center', behavior: 'smooth' }); return }
+  const ind = kind === 'individual'
   const extra = (r.warning ? `<div class="note warn">${esc(r.warning)}</div>` : '') +
     (r.invalid.length ? `<p><b>Ficarão de fora:</b> ${r.invalid.map((i) => esc(`${fmtPhone(i.number) || i.number} (${i.reason})`)).join(', ')}</p>` : '')
-  const ok = await modal({
-    title: `Criar "${r.name}"?`,
-    text: `<p>${plural(r.total, 'pessoa vai', 'pessoas vão')} entrar, ${r.batchSize} de cada vez, em ${plural(r.batches, 'etapa', 'etapas')} (cerca de ${plural(r.estimatedMinutes, 'minuto', 'minutos')}).</p><p>Depois de criado, o grupo aparece no WhatsApp de todas essas pessoas.</p>${extra}`,
-    ok: 'Sim, criar o grupo', cancel: 'Voltar'
-  })
+  const preview = msgText.trim() ? `<p><b>Mensagem${ind ? ' (exemplo para a 1ª pessoa)' : ''}:</b></p><div class="chat"><div class="bubble">${esc(ind ? r.sample : msgText.replace(/\{nome_do_grupo\}/g, r.name).replace(/\{data\}/g, new Date().toLocaleDateString('pt-BR')))}</div></div>` : ''
+  const text = ind
+    ? `<p>${plural(r.total, 'pessoa vai', 'pessoas vão')} receber a mensagem <b>no privado</b>, uma por vez (cerca de ${plural(r.estimatedMinutes, 'minuto', 'minutos')}).</p>${preview}${extra}`
+    : `<p>${plural(r.total, 'pessoa vai', 'pessoas vão')} entrar ${kind === 'community' ? 'na comunidade' : 'no grupo'}, ${r.batchSize} de cada vez, em ${plural(r.batches, 'etapa', 'etapas')} (cerca de ${plural(r.estimatedMinutes, 'minuto', 'minutos')}).</p>${preview}${extra}`
+  const ok = await modal({ title: ind ? 'Enviar mensagens individuais?' : `Criar ${kind === 'community' ? 'a comunidade' : 'o grupo'} "${r.name}"?`, text, ok: ind ? 'Sim, enviar' : 'Sim, criar', cancel: 'Voltar' })
   if (!ok) return
   const c = await api('/api/group/create', { previewId: r.previewId, confirm: true })
   if (c.error) { $('c-err').textContent = c.error; $('c-err').classList.remove('hidden'); return }
@@ -508,25 +557,71 @@ async function checkAndCreate() {
 }
 function renderCreation() {
   const c = creation
-  setPanel(`<p class="kicker">${c.groupId ? 'Grupo criado' : 'Não foi possível criar'}</p>
-    <h1>${c.groupId ? `"${esc(c.name)}" está pronto` : `O grupo "${esc(c.name)}" não foi criado`}</h1>
-    <p class="lead">${plural(c.added.length, 'pessoa entrou', 'pessoas entraram')}${c.failed.length ? ` · ${plural(c.failed.length, 'não entrou', 'não entraram')}` : ''} · ${new Date(c.finishedAt).toLocaleString('pt-BR')}</p>
+  const ind = c.kind === 'individual'
+  const what = c.kind === 'community' ? 'Comunidade' : 'Grupo'
+  const m = c.message || {}
+  setPanel(`<p class="kicker">${ind ? 'Envio individual' : c.groupId ? `${what} criad${c.kind === 'community' ? 'a' : 'o'}` : 'Não foi possível criar'}</p>
+    <h1>${ind ? `${plural(c.added.length, 'mensagem enviada', 'mensagens enviadas')}` : c.groupId ? `"${esc(c.name)}" está pront${c.kind === 'community' ? 'a' : 'o'}` : `"${esc(c.name)}" não foi criad${c.kind === 'community' ? 'a' : 'o'}`}</h1>
+    <p class="lead">${ind ? '' : `${plural(c.added.length, 'pessoa entrou', 'pessoas entraram')} · `}${c.failed.length ? `${plural(c.failed.length, 'falha', 'falhas')} · ` : ''}${new Date(c.finishedAt).toLocaleString('pt-BR')}</p>
     ${c.stoppedEarly ? `<div class="note warn"><b>Paramos por segurança:</b> ${esc(c.stopReason)} Recomendamos esperar até amanhã antes de tentar de novo.</div>` : ''}
+    ${!ind && m.requested ? (m.sent ? '<div class="note info">✓ Mensagem postada' + (c.kind === 'community' ? ' no grupo de avisos.' : ' no grupo.') + '</div>' : `<div class="note warn">Mensagem não enviada: ${esc(m.error || '')}</div>`) : ''}
     ${c.inviteLink ? `<h2>Link de convite</h2><div class="invite"><code>${esc(c.inviteLink)}</code><button class="btn btn-ghost btn-sm" id="b-copy">Copiar link</button></div>` : ''}
-    ${c.failed.length ? `<h2>Não entraram (${c.failed.length})</h2>
+    ${c.failed.length ? `<h2>${ind ? 'Não receberam' : 'Não entraram'} (${c.failed.length})</h2>
       ${c.inviteLink ? '<p class="muted">O botão abre o <b>seu</b> WhatsApp com o convite pronto. Você confere e aperta enviar.</p>' : ''}
       <ul class="people">${c.failed.map((f) => `<li><span class="who">${esc(f.name || 'Sem nome')} · ${fmtPhone(f.number)}<small>${esc(f.reason)}</small></span>
-        ${f.code !== '404' && c.inviteLink ? `<a class="btn btn-ghost btn-sm" target="_blank" rel="noopener" href="https://wa.me/${f.number}?text=${encodeURIComponent(`Oi! Criei o grupo "${c.name}" no WhatsApp e quero te convidar. Para entrar, é só tocar no link: ${c.inviteLink}`)}">Mandar convite</a>` : ''}</li>`).join('')}</ul>` : ''}
-    <details><summary>Quem entrou (${c.added.length})</summary><div class="inner"><ul class="people">${c.added.map((p) => `<li><span class="who">${esc(p.name || 'Sem nome')} · ${fmtPhone(p.number)}</span></li>`).join('') || '<li>Ninguém.</li>'}</ul></div></details>`)
+        ${f.code !== '404' && c.inviteLink ? `<a class="btn btn-ghost btn-sm" target="_blank" rel="noopener" href="https://wa.me/${f.number}?text=${encodeURIComponent(`Oi! Quero te convidar para "${c.name}" no WhatsApp. Para entrar, é só tocar no link: ${c.inviteLink}`)}">Mandar convite</a>` : ''}</li>`).join('')}</ul>` : ''}
+    <details><summary>${ind ? 'Quem recebeu' : 'Quem entrou'} (${c.added.length})</summary><div class="inner"><ul class="people">${c.added.map((p) => `<li><span class="who">${esc(p.name || 'Sem nome')} · ${fmtPhone(p.number)}</span></li>`).join('') || '<li>Ninguém.</li>'}</ul></div></details>`)
   if (c.inviteLink) $('b-copy').onclick = async () => {
     try { await navigator.clipboard.writeText(c.inviteLink); $('b-copy').textContent = 'Copiado!' } catch { $('b-copy').textContent = 'Selecione e copie' }
     setTimeout(() => { if ($('b-copy')) $('b-copy').textContent = 'Copiar link' }, 2500)
   }
-  setBar(`<a class="btn btn-ghost" href="/api/download?f=log_criacao.csv">Baixar registro</a><span class="spacer"></span><button class="btn btn-primary" id="b-new">Criar outro grupo</button>`)
+  setBar(`<a class="btn btn-ghost" href="/api/download?f=log_criacao.csv">Baixar registro</a><span class="spacer"></span><button class="btn btn-primary" id="b-new">Fazer outro envio</button>`)
   $('b-new').onclick = () => { createView = 'people'; groupName = ''; rerender() }
 }
 
+// ---------- Modelos de mensagem ----------
+function renderModels() {
+  if (editing) {
+    setPanel(`<p class="kicker">Modelos de mensagem</p><h1>${editing.id ? 'Editar modelo' : 'Novo modelo'}</h1>
+      <label class="field" for="m-nome">Nome do modelo</label>
+      <input type="text" id="m-nome" maxlength="80" placeholder="Ex.: Convite pesquisa de clima" value="${esc(editing.nome || '')}">
+      <label class="field" for="m-texto">Texto</label>
+      <textarea id="m-texto" placeholder="Escreva a mensagem. Cole aqui o link do Google Forms.">${esc(editing.texto || '')}</textarea>
+      <p class="muted small">Variáveis: <code>{nome}</code> primeiro nome da pessoa (só no envio individual) · <code>{nome_do_grupo}</code> · <code>{data}</code></p>
+      <h2>Como fica no WhatsApp</h2><div class="chat"><div class="bubble" id="m-prev"></div></div>
+      <div class="note error hidden" id="m-err"></div>`)
+    const upd = () => { $('m-prev').textContent = ($('m-texto').value || 'Sua mensagem aparece aqui.').replace(/\{nome\}/g, 'Maria').replace(/\{nome_do_grupo\}/g, 'Pesquisa de clima').replace(/\{data\}/g, new Date().toLocaleDateString('pt-BR')) }
+    $('m-texto').oninput = upd; upd(); $('m-nome').focus()
+    setBar(`<button class="btn btn-ghost" id="m-cancel">Cancelar</button><span class="spacer"></span><button class="btn btn-primary" id="m-save">Salvar modelo</button>`)
+    $('m-cancel').onclick = () => { editing = null; rerender() }
+    $('m-save').onclick = async () => {
+      const r = await api('/api/templates', { id: editing.id, nome: $('m-nome').value, texto: $('m-texto').value })
+      if (r.error) { $('m-err').textContent = r.error; $('m-err').classList.remove('hidden'); return }
+      templates = await api('/api/templates'); templates.loaded = true
+      editing = null; rerender()
+    }
+    return
+  }
+  setPanel(`<p class="kicker">Modelos de mensagem</p><h1>Seus modelos</h1>
+    <p class="lead">Mensagens prontas para usar na etapa "Enviar", por exemplo o convite com o link do Google Forms.</p>
+    <div class="list">${templates.length ? templates.map((t) => `<div class="tpl"><div class="t"><b>${esc(t.nome)}</b><p>${esc(t.texto)}</p></div>
+      <button class="btn btn-ghost btn-sm" data-edit="${esc(t.id)}">Editar</button><button class="btn btn-ghost btn-sm" data-dup="${esc(t.id)}">Duplicar</button><button class="btn-link" data-del="${esc(t.id)}" style="color:var(--danger)">Apagar</button></div>`).join('') : '<div class="empty">Nenhum modelo ainda.</div>'}</div>`)
+  $('panel').onclick = async (e) => {
+    const b = e.target.closest('button'); if (!b || step !== 5) return
+    const t = templates.find((x) => x.id === (b.dataset.edit || b.dataset.dup || b.dataset.del))
+    if (b.dataset.edit) { editing = { ...t }; rerender() }
+    if (b.dataset.dup) { editing = { nome: t.nome + ' (cópia)', texto: t.texto }; rerender() }
+    if (b.dataset.del && await modal({ title: 'Apagar modelo?', text: `<p>"${esc(t.nome)}" será apagado.</p>`, ok: 'Apagar', danger: true })) {
+      await api('/api/templates/delete', { id: t.id }); templates = await api('/api/templates'); templates.loaded = true; if (tplId === t.id) tplId = ''; rerender()
+    }
+  }
+  setBar(`<button class="btn btn-ghost" id="m-back">← Voltar</button><span class="spacer"></span><button class="btn btn-primary" id="m-new">Novo modelo</button>`)
+  $('m-back').onclick = () => { $('panel').onclick = null; go(prevStep) }
+  $('m-new').onclick = () => { editing = { nome: '', texto: '' }; rerender() }
+}
+
 // ---------- navegação e menu ----------
+$('nav-models').onclick = () => { if (busy()) return; if (step !== 5) prevStep = step; editing = null; $('panel').onclick = null; go(5) }
 $('stepper').onclick = (e) => { const b = e.target.closest('button[data-step]'); if (b && !b.disabled) go(Number(b.dataset.step)) }
 $('chip').onclick = (e) => { if (!connected() && !S.hasSession) return; e.stopPropagation(); $('menu').classList.toggle('hidden') }
 document.addEventListener('click', () => $('menu').classList.add('hidden'))

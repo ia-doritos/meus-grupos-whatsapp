@@ -36,7 +36,7 @@ VIAddVersionKey /LANG=1046 "LegalCopyright" "Uso pessoal"
 
 !define MUI_ABORTWARNING
 !define MUI_WELCOMEPAGE_TITLE "Bem-vindo ao ${APPNAME}"
-!define MUI_WELCOMEPAGE_TEXT "Este programa lê os participantes dos seus grupos do WhatsApp e gera uma planilha organizada.$\r$\n$\r$\nEle não envia mensagens e não altera seus grupos. A única coisa que ele cria no WhatsApp é um grupo novo, e só se você pedir e confirmar.$\r$\n$\r$\nAvisos:$\r$\n• Não é um produto do WhatsApp. Em casos raros, o WhatsApp pode limitar números que usam ferramentas assim.$\r$\n• As planilhas têm números de outras pessoas: use com cuidado (LGPD).$\r$\n$\r$\nClique em Avançar para instalar."
+!define MUI_WELCOMEPAGE_TEXT "Este programa lê os participantes dos seus grupos do WhatsApp e gera uma planilha organizada.$\r$\n$\r$\nEle não altera seus grupos existentes. Ele só cria grupos ou comunidades e envia mensagens quando você pede e confirma.$\r$\n$\r$\nAvisos:$\r$\n• Não é um produto do WhatsApp. Em casos raros, o WhatsApp pode limitar números que usam ferramentas assim.$\r$\n• As planilhas têm números de outras pessoas: use com cuidado (LGPD).$\r$\n$\r$\nClique em Avançar para instalar."
 !define MUI_FINISHPAGE_RUN "$INSTDIR\Meus Grupos.cmd"
 !define MUI_FINISHPAGE_RUN_TEXT "Abrir o ${APPNAME} agora"
 !define MUI_FINISHPAGE_TEXT "Pronto! Para abrir depois, use o atalho ${APPNAME} na Área de Trabalho.$\r$\n$\r$\nAo abrir, aparece uma janela preta: deixe-a aberta enquanto usa. A tela do programa abre no navegador."
@@ -67,6 +67,7 @@ Section "Instalar"
   File "${STAGE}\app\README.md"
   CreateDirectory "$INSTDIR\app\auth"
   CreateDirectory "$INSTDIR\app\output"
+  CreateDirectory "$INSTDIR\app\data"
 
   SetOutPath "$INSTDIR\app"
   CreateShortcut "$DESKTOP\${APPNAME}.lnk" "$INSTDIR\Meus Grupos.cmd" "" "$INSTDIR\node\node.exe" 0
@@ -96,9 +97,10 @@ Section "Uninstall"
   Delete "$INSTDIR\app\README.md"
   Delete "$INSTDIR\Meus Grupos.cmd"
 
-  MessageBox MB_YESNO|MB_ICONQUESTION "Apagar também a conexão do WhatsApp e as planilhas geradas?$\r$\n$\r$\nSim: apaga tudo.$\r$\nNão: mantém em $INSTDIR\app (para usar se instalar de novo)." IDNO keep
+  MessageBox MB_YESNO|MB_ICONQUESTION "Apagar também a conexão do WhatsApp, as planilhas e os modelos de mensagem?$\r$\n$\r$\nSim: apaga tudo.$\r$\nNão: mantém em $INSTDIR\app (para usar se instalar de novo)." IDNO keep
     RMDir /r "$INSTDIR\app\auth"
     RMDir /r "$INSTDIR\app\output"
+    RMDir /r "$INSTDIR\app\data"
   keep:
   RMDir "$INSTDIR\app"
   Delete "$INSTDIR\Desinstalar.exe"
