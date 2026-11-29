@@ -1,0 +1,20 @@
+{
+  "name": "whatsapp-groups",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Exporta participantes dos meus grupos de WhatsApp para CSV (uso pessoal, não oficial).",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "login": "node src/login.js",
+    "export": "node src/export.js",
+    "create-group": "node src/create-group.js"
+  },
+  "dependencies": {
+    "@whiskeysockets/baileys": "7.0.0-rc14",
+    "pino": "9.14.0",
+    "qrcode-terminal": "0.12.0"
+  }
+}
