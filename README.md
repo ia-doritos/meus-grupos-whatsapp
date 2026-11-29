@@ -14,6 +14,13 @@ Na 1.0.2: tela nova, em passo a passo (conectar → ler → escolher grupos → 
 Na 1.0.1: escolher grupos para a planilha e criar um grupo novo.
 Para atualizar, basta instalar por cima: a conexão do WhatsApp e as planilhas são mantidas.
 
+### Sem instalador (para PC da empresa que bloqueia o .exe)
+
+**[Baixar a versão portátil (MeusGrupos-Portatil.zip, 45 MB)](https://github.com/ia-doritos/meus-grupos-whatsapp/raw/main/download/MeusGrupos-Portatil.zip)**
+
+1. Descompacte em `C:\MeusGrupos` (fora do OneDrive).
+2. Dê dois cliques em **Abrir Meus Grupos.cmd**. Não instala nada; usa o Node.js oficial (assinado) que vem dentro da pasta.
+
 ## Jeito mais fácil: instalador (Windows)
 
 1. Baixe o instalador pelo link acima e dê dois cliques em **MeusGrupos-Instalador.exe**.
