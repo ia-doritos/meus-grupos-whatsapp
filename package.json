@@ -1,6 +1,6 @@
 {
   "name": "whatsapp-groups",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
   "type": "module",
   "description": "Exporta participantes dos meus grupos de WhatsApp para CSV (uso pessoal, não oficial).",

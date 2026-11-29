@@ -6,384 +6,217 @@
 <title>Meus Grupos</title>
 <style>
   :root {
-    --bg: #f4f6f5; --card: #ffffff; --text: #17201b; --muted: #55625a; --line: #d9e0dc;
-    --green: #128c4a; --green-dark: #0b6b37; --red: #b42318; --yellow-bg: #fff6d6; --blue-bg: #e8f1fb;
+    --bg: #f3f5f4; --surface: #fff; --text: #111b17; --muted: #5b6862; --line: #e2e8e5; --soft: #f6f8f7;
+    --brand: #0f8a4f; --brand-dark: #0a6b3c; --brand-soft: #e7f5ee; --danger: #b42318; --danger-soft: #fdeceb;
+    --warn-soft: #fff5d9; --info-soft: #eaf2fc; --radius: 18px; --shadow: 0 1px 2px rgba(16,24,20,.06), 0 8px 24px rgba(16,24,20,.06);
   }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--text); font: 19px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
-  header { background: var(--green); color: #fff; padding: 18px 16px; }
-  header .wrap { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-  header h1 { margin: 0; font-size: 26px; }
-  .pill { background: rgba(255,255,255,.18); border-radius: 999px; padding: 6px 14px; font-size: 16px; }
-  .wrap { max-width: 980px; margin: 0 auto; }
-  main { padding: 20px 16px 60px; }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 24px; margin-bottom: 18px; }
-  h2 { margin: 0 0 8px; font-size: 26px; }
-  p { margin: 8px 0; }
+  html, body { margin: 0; }
+  body { background: var(--bg); color: var(--text); font: 18px/1.55 "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; padding-bottom: 120px; }
+  button, input { font: inherit; }
+  .container { max-width: 880px; margin: 0 auto; padding: 0 16px; }
+
+  .topbar { background: var(--surface); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 20; }
+  .topbar .container { display: flex; align-items: center; justify-content: space-between; height: 68px; gap: 12px; position: relative; }
+  .brand { display: flex; align-items: center; gap: 12px; font-weight: 700; font-size: 20px; }
+  .logo { width: 38px; height: 38px; border-radius: 11px; background: var(--brand); color: #fff; display: grid; place-items: center; font-size: 20px; }
+  .chip { display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px; border-radius: 999px; background: var(--soft); color: var(--muted); font-size: 15px; font-weight: 600; border: 1px solid var(--line); cursor: default; }
+  .chip .dot { width: 9px; height: 9px; border-radius: 50%; background: #a8b3ae; }
+  .chip.on { background: var(--brand-soft); color: var(--brand-dark); border-color: #c6e8d6; cursor: pointer; }
+  .chip.on .dot { background: var(--brand); box-shadow: 0 0 0 4px rgba(15,138,79,.15); }
+  .chip.on::after { content: "▾"; font-size: 12px; }
+
+  .stepper { display: flex; gap: 6px; margin: 26px 0 18px; list-style: none; padding: 0; }
+  .stepper li { flex: 1; min-width: 0; }
+  .stepper button { width: 100%; border: 0; background: none; padding: 0; text-align: left; cursor: pointer; color: var(--muted); }
+  .stepper button:disabled { cursor: default; }
+  .stepper .bar { height: 6px; border-radius: 999px; background: var(--line); margin-bottom: 8px; }
+  .stepper .lbl { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+  .stepper .done .bar, .stepper .current .bar { background: var(--brand); }
+  .stepper .current .lbl { color: var(--text); }
+
+  .panel { background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); padding: 32px; }
+  .kicker { color: var(--brand); font-weight: 700; font-size: 14px; text-transform: uppercase; letter-spacing: .06em; margin: 0 0 6px; }
+  h1 { font-size: 32px; line-height: 1.2; margin: 0 0 10px; }
+  h2 { font-size: 21px; margin: 28px 0 10px; }
+  .lead { color: var(--muted); font-size: 19px; margin: 0 0 24px; }
   .muted { color: var(--muted); }
-  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 58px; padding: 0 26px;
-         font-size: 20px; font-weight: 600; border-radius: 12px; border: 2px solid transparent; cursor: pointer; text-decoration: none; }
-  .btn:focus-visible, input:focus-visible { outline: 4px solid #f0b400; outline-offset: 2px; }
-  .btn-main { background: var(--green); color: #fff; }
-  .btn-main:hover { background: var(--green-dark); }
-  .btn-light { background: #fff; color: var(--text); border-color: var(--line); }
-  .btn-light:hover { border-color: var(--green); }
-  .btn-danger { background: #fff; color: var(--red); border-color: #f1c4c0; }
-  .btn-row { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 16px; }
-  .notice { background: var(--blue-bg); border-radius: 12px; padding: 14px 16px; margin-top: 14px; }
-  .warn { background: var(--yellow-bg); }
-  .error { background: #fde8e6; color: #7a1a12; }
-  ol.steps { padding-left: 26px; margin: 12px 0; }
-  ol.steps li { margin: 8px 0; }
-  .connect-grid { display: grid; grid-template-columns: minmax(0, 360px) 1fr; gap: 28px; align-items: start; }
-  .qr { width: 100%; max-width: 360px; aspect-ratio: 1; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: #fff; }
+  .small { font-size: 15px; }
+
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 56px; padding: 0 26px; border-radius: 14px;
+         border: 1.5px solid transparent; font-size: 18px; font-weight: 650; cursor: pointer; text-decoration: none; transition: background .15s, border-color .15s; }
+  .btn:focus-visible, input:focus-visible, .option:focus-visible, .btn-link:focus-visible, .check-row:focus-within { outline: 3px solid #f2b705; outline-offset: 2px; }
+  .btn-primary { background: var(--brand); color: #fff; }
+  .btn-primary:hover { background: var(--brand-dark); }
+  .btn-primary:disabled { background: #a9d3bd; cursor: not-allowed; }
+  .btn-ghost { background: var(--surface); color: var(--text); border-color: var(--line); }
+  .btn-ghost:hover { border-color: #b9c6bf; background: var(--soft); }
+  .btn-danger { background: var(--danger); color: #fff; }
+  .btn-link { background: none; border: 0; color: var(--brand-dark); font-weight: 650; cursor: pointer; padding: 6px 2px; font-size: 16px; text-decoration: underline; text-underline-offset: 3px; }
+  .row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+  .spacer { flex: 1; }
+
+  .options { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .option { text-align: left; border: 1.5px solid var(--line); background: var(--surface); border-radius: 16px; padding: 22px; cursor: pointer; transition: border-color .15s, background .15s; }
+  .option:hover { border-color: var(--brand); background: #fbfefc; }
+  .option .ico { font-size: 30px; }
+  .option b { display: block; font-size: 20px; margin: 8px 0 4px; }
+  .option span { color: var(--muted); font-size: 16px; }
+
+  .connect { display: grid; grid-template-columns: 300px 1fr; gap: 32px; align-items: start; }
+  .qr { width: 300px; height: 300px; border-radius: 16px; border: 1px solid var(--line); padding: 10px; background: #fff; }
   .qr svg { width: 100%; height: 100%; display: block; }
-  .code { font: 700 46px/1.2 ui-monospace, Consolas, monospace; letter-spacing: 6px; background: #fff; border: 2px dashed var(--green);
-          border-radius: 12px; padding: 18px; text-align: center; }
-  label { display: block; font-weight: 600; margin: 14px 0 6px; }
-  input[type=tel], input[type=search], input[type=text] { width: 100%; max-width: 420px; font-size: 22px; padding: 14px 16px; border: 2px solid var(--line); border-radius: 12px; }
-  .spinner { width: 46px; height: 46px; border: 6px solid #cfe6d8; border-top-color: var(--green); border-radius: 50%; animation: spin 1s linear infinite; }
+  .code { font: 700 44px/1 ui-monospace, "Cascadia Mono", Consolas, monospace; letter-spacing: 8px; text-align: center; padding: 28px 10px; border-radius: 16px; background: var(--brand-soft); color: var(--brand-dark); }
+  ol.steps { margin: 0; padding: 0; list-style: none; counter-reset: s; }
+  ol.steps li { counter-increment: s; display: flex; gap: 14px; padding: 10px 0; }
+  ol.steps li::before { content: counter(s); flex: none; width: 32px; height: 32px; border-radius: 50%; background: var(--brand-soft); color: var(--brand-dark); font-weight: 700; display: grid; place-items: center; font-size: 16px; }
+
+  label.field { display: block; font-weight: 650; margin: 18px 0 8px; }
+  input[type=tel], input[type=text], input[type=search] { width: 100%; font-size: 20px; padding: 14px 16px; border: 1.5px solid var(--line); border-radius: 14px; background: #fff; }
+  input[type=search] { font-size: 18px; padding-left: 46px; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' fill='none' stroke='%235b6862' stroke-width='2' viewBox='0 0 24 24'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") no-repeat 16px center; }
+
+  .note { border-radius: 14px; padding: 14px 18px; margin: 16px 0; font-size: 17px; }
+  .note.info { background: var(--info-soft); }
+  .note.warn { background: var(--warn-soft); }
+  .note.error { background: var(--danger-soft); color: #7a1a12; }
+
+  .loading { text-align: center; padding: 30px 0 10px; }
+  .spinner { width: 56px; height: 56px; margin: 0 auto 20px; border: 6px solid var(--brand-soft); border-top-color: var(--brand); border-radius: 50%; animation: spin 1s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
-  .loading { display: flex; gap: 18px; align-items: center; }
-  .bar { height: 14px; background: #e3e9e5; border-radius: 999px; overflow: hidden; margin-top: 12px; }
-  .bar > div { height: 100%; background: var(--green); width: 0; transition: width .4s; }
-  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-top: 12px; }
-  .stat { background: var(--bg); border-radius: 12px; padding: 16px; }
-  .stat b { display: block; font-size: 38px; line-height: 1.1; }
-  .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 12px; }
-  .tab { min-height: 48px; padding: 0 18px; font-size: 18px; border-radius: 10px; border: 2px solid var(--line); background: #fff; cursor: pointer; }
-  .tab[aria-selected=true] { background: var(--green); border-color: var(--green); color: #fff; }
-  .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; margin-top: 12px; }
-  table { border-collapse: collapse; width: 100%; font-size: 17px; }
+  .progress { height: 10px; background: var(--line); border-radius: 999px; overflow: hidden; margin: 20px auto 0; max-width: 460px; }
+  .progress > div { height: 100%; width: 4%; background: var(--brand); transition: width .5s; }
+
+  .list-tools { display: flex; gap: 12px; align-items: center; margin: 4px 0 12px; flex-wrap: wrap; }
+  .list-tools input { flex: 1; min-width: 220px; }
+  .list { border: 1px solid var(--line); border-radius: 16px; max-height: 460px; overflow-y: auto; }
+  .check-row { display: flex; align-items: center; gap: 14px; padding: 14px 18px; border-bottom: 1px solid var(--line); cursor: pointer; background: #fff; }
+  .check-row:last-child { border-bottom: 0; }
+  .check-row:hover { background: var(--soft); }
+  .check-row input { width: 24px; height: 24px; accent-color: var(--brand); flex: none; margin: 0; }
+  .check-row .t { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+  .check-row .t small { display: block; font-weight: 400; color: var(--muted); font-size: 15px; }
+  .badge { flex: none; font-size: 14px; font-weight: 650; color: var(--muted); background: var(--soft); border: 1px solid var(--line); padding: 4px 10px; border-radius: 999px; }
+  .empty { padding: 24px; text-align: center; color: var(--muted); }
+
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 8px 0 24px; }
+  .stat { background: var(--soft); border-radius: 16px; padding: 18px; }
+  .stat b { display: block; font-size: 34px; line-height: 1.1; }
+  .stat span { color: var(--muted); font-size: 15px; }
+  .download { display: flex; align-items: center; gap: 18px; padding: 22px; border-radius: 16px; background: var(--brand-soft); flex-wrap: wrap; }
+  .download .ico { font-size: 34px; }
+  .download .t { flex: 1; min-width: 200px; }
+  .download .t b { display: block; font-size: 19px; }
+
+  details { border: 1px solid var(--line); border-radius: 16px; margin-top: 16px; background: #fff; }
+  details > summary { cursor: pointer; padding: 16px 20px; font-weight: 650; list-style: none; display: flex; justify-content: space-between; }
+  details > summary::-webkit-details-marker { display: none; }
+  details > summary::after { content: "▾"; color: var(--muted); }
+  details[open] > summary::after { content: "▴"; }
+  details .inner { padding: 0 20px 20px; }
+  .tabs { display: flex; gap: 6px; background: var(--soft); padding: 5px; border-radius: 12px; margin: 4px 0 12px; flex-wrap: wrap; }
+  .tab { border: 0; background: none; padding: 9px 14px; border-radius: 9px; font-size: 16px; font-weight: 600; color: var(--muted); cursor: pointer; }
+  .tab[aria-selected=true] { background: #fff; color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  .table-wrap { overflow: auto; max-height: 420px; border: 1px solid var(--line); border-radius: 12px; }
+  table { border-collapse: collapse; width: 100%; font-size: 16px; }
   th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
-  th { background: #eef3f0; position: sticky; top: 0; }
-  tr:last-child td { border-bottom: 0; }
-  .groups { border: 1px solid var(--line); border-radius: 12px; max-height: 420px; overflow-y: auto; margin-top: 12px; }
-  .group-item { display: flex; align-items: center; gap: 14px; padding: 12px 16px; border-bottom: 1px solid var(--line); cursor: pointer; }
-  .group-item:last-child { border-bottom: 0; }
-  .group-item:hover { background: #f3f8f5; }
-  .group-item input { width: 28px; height: 28px; accent-color: var(--green); flex: none; }
-  .group-item .gname { flex: 1; font-weight: 600; word-break: break-word; }
-  .group-item .gcount { color: var(--muted); white-space: nowrap; }
-  .sel-summary { font-size: 21px; font-weight: 600; margin-top: 14px; }
-  h3 { font-size: 22px; margin: 26px 0 6px; }
-  .invite { font: 600 20px/1.4 ui-monospace, Consolas, monospace; background: #fff; border: 2px dashed var(--green); border-radius: 12px; padding: 14px 16px; word-break: break-all; }
-  .person-list { list-style: none; padding: 0; margin: 8px 0; border: 1px solid var(--line); border-radius: 12px; }
-  .person-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
-  .person-list li:last-child { border-bottom: 0; }
-  .person-list .who { flex: 1; min-width: 200px; }
-  .person-list .why { color: var(--muted); font-size: 17px; display: block; }
-  .btn-small { min-height: 48px; font-size: 17px; padding: 0 16px; }
+  th { background: var(--soft); position: sticky; top: 0; font-size: 14px; color: var(--muted); }
+
+  .invite { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 16px; border-radius: 14px; border: 1.5px dashed var(--brand); background: #fff; }
+  .invite code { flex: 1; min-width: 200px; font-size: 18px; overflow-wrap: anywhere; }
+  .people { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+  .people li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+  .people li:last-child { border-bottom: 0; }
+  .people .who { flex: 1; min-width: 200px; font-weight: 600; }
+  .people .who small { display: block; color: var(--muted); font-weight: 400; font-size: 15px; }
+  .btn-sm { min-height: 44px; padding: 0 16px; font-size: 16px; border-radius: 12px; }
+
+  .actionbar { position: fixed; left: 0; right: 0; bottom: 0; background: rgba(255,255,255,.97); border-top: 1px solid var(--line); z-index: 20; }
+  .actionbar .container { display: flex; align-items: center; gap: 14px; min-height: 84px; padding-top: 12px; padding-bottom: 12px; flex-wrap: wrap; }
+  .actionbar .summary { flex: 1; min-width: 180px; font-weight: 650; }
+  .actionbar .summary small { display: block; color: var(--muted); font-weight: 400; font-size: 15px; }
+
+  .modal { position: fixed; inset: 0; background: rgba(10,20,15,.45); display: grid; place-items: center; padding: 16px; z-index: 50; }
+  .modal .box { background: #fff; border-radius: 20px; max-width: 540px; width: 100%; padding: 28px; box-shadow: 0 20px 60px rgba(0,0,0,.25); }
+  .modal h3 { font-size: 24px; margin: 0 0 10px; }
+  .modal .row { margin-top: 22px; justify-content: flex-end; }
+
+  .menu { position: absolute; right: 16px; top: 62px; background: #fff; border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); padding: 8px; width: 300px; z-index: 30; }
+  .menu button { width: 100%; text-align: left; border: 0; background: none; padding: 12px 14px; border-radius: 10px; font-size: 16px; cursor: pointer; }
+  .menu button:hover { background: var(--soft); }
+  .menu .danger { color: var(--danger); }
+
   .hidden { display: none !important; }
-  footer { margin-top: 28px; }
-  @media (max-width: 720px) { .connect-grid { grid-template-columns: 1fr; } .btn { width: 100%; } h2 { font-size: 23px; } }
+
+  @media (max-width: 720px) {
+    body { font-size: 17px; }
+    .panel { padding: 22px 18px; border-radius: 16px; }
+    h1 { font-size: 26px; }
+    .options, .connect { grid-template-columns: 1fr; }
+    .qr { width: 100%; height: auto; aspect-ratio: 1; max-width: 320px; margin: 0 auto; }
+    .stats { grid-template-columns: 1fr 1fr; }
+    .stepper .lbl { display: none; }
+    .stepper .current .lbl { display: block; overflow: visible; }
+    .actionbar .btn { flex: 1; }
+    .brand span { display: none; }
+  }
 </style>
 </head>
 <body>
-<header>
-  <div class="wrap">
-    <h1>Meus Grupos do WhatsApp</h1>
-    <span class="pill" id="pill">Carregando...</span>
+
+<header class="topbar">
+  <div class="container">
+    <div class="brand"><div class="logo" aria-hidden="true">👥</div><span>Meus Grupos</span></div>
+    <button class="chip" id="chip" aria-haspopup="true"><span class="dot"></span><span id="chip-text">Desconectado</span></button>
+    <div class="menu hidden" id="menu" role="menu">
+      <button id="m-disconnect" role="menuitem">Desconectar<br><span class="muted small">mantém salvo neste computador</span></button>
+      <button id="m-forget" class="danger" role="menuitem">Sair e esquecer este WhatsApp</button>
+    </div>
   </div>
 </header>
 
-<main class="wrap">
-
-  <!-- Erro -->
-  <section class="card hidden" id="s-error" aria-live="assertive">
-    <h2>Algo deu errado</h2>
-    <p class="notice error" id="error-text"></p>
-    <div class="btn-row"><button class="btn btn-main" id="btn-error-ok">Tentar de novo</button></div>
-  </section>
-
-  <!-- 1. Conectar -->
-  <section class="card hidden" id="s-connect">
-    <h2>1. Conecte seu WhatsApp</h2>
-    <p class="muted">Este programa <b>lê</b> os participantes dos seus grupos e não envia mensagens. A única coisa que ele cria no WhatsApp é um grupo novo, e só se você pedir e confirmar.</p>
-    <div class="btn-row">
-      <button class="btn btn-main" id="btn-qr">Conectar com QR code</button>
-      <button class="btn btn-light" id="btn-show-phone">Prefiro usar um código pelo número</button>
-    </div>
-    <div class="hidden" id="phone-box">
-      <label for="phone">Número do WhatsApp (com DDD)</label>
-      <input type="tel" id="phone" inputmode="numeric" autocomplete="tel" placeholder="Ex.: 11 99999-9999">
-      <p class="muted">O 55 do Brasil é colocado sozinho se você não digitar.</p>
-      <div class="btn-row"><button class="btn btn-main" id="btn-code">Gerar código</button></div>
-    </div>
-  </section>
-
-  <!-- 1b. Aguardando o celular -->
-  <section class="card hidden" id="s-scan">
-    <h2>Use o celular para conectar</h2>
-    <div class="connect-grid">
-      <div>
-        <div class="qr hidden" id="qr" role="img" aria-label="QR code para conectar o WhatsApp"></div>
-        <div class="code hidden" id="code" aria-live="polite"></div>
-        <p class="muted" id="scan-hint"></p>
-      </div>
-      <div>
-        <ol class="steps" id="steps"></ol>
-        <div class="notice warn">Se demorar, o código se renova sozinho. Pode usar sempre o que estiver na tela.</div>
-      </div>
-    </div>
-    <div class="btn-row"><button class="btn btn-light" id="btn-cancel-scan">Cancelar</button></div>
-  </section>
-
-  <!-- 1c. Conectando / lendo contatos -->
-  <section class="card hidden" id="s-wait" aria-live="polite">
-    <div class="loading"><div class="spinner" aria-hidden="true"></div><div>
-      <h2 id="wait-title">Conectando...</h2>
-      <p class="muted" id="wait-text">Aguarde alguns segundos.</p>
-    </div></div>
-  </section>
-
-  <!-- 2. Extrair -->
-  <section class="card hidden" id="s-ready">
-    <h2>2. Ler os participantes dos grupos</h2>
-    <p id="ready-who"></p>
-    <p class="muted">Leva de alguns segundos a poucos minutos, conforme a quantidade de grupos.</p>
-    <div class="btn-row"><button class="btn btn-main" id="btn-extract">Ler meus grupos agora</button></div>
-  </section>
-
-  <!-- 2b. Extraindo -->
-  <section class="card hidden" id="s-extracting" aria-live="polite">
-    <div class="loading"><div class="spinner" aria-hidden="true"></div><div style="flex:1">
-      <h2>Lendo seus grupos...</h2>
-      <p class="muted" id="extract-step">Começando...</p>
-      <div class="bar"><div id="extract-bar"></div></div>
-    </div></div>
-  </section>
-
-  <!-- 3. Resultado -->
-  <section class="card hidden" id="s-result">
-    <h2>3. Sua planilha está pronta</h2>
-    <p class="muted" id="result-when"></p>
-    <h3>Escolha os grupos que vão para a planilha</h3>
-    <p class="muted">Todos começam marcados. Desmarque os que não quer. Os números e a lista abaixo mostram só os grupos marcados.</p>
-    <label for="group-search">Procurar grupo</label>
-    <input type="search" id="group-search" placeholder="Nome do grupo">
-    <div class="btn-row" style="margin-top:12px">
-      <button class="btn btn-light" id="btn-all">Marcar todos</button>
-      <button class="btn btn-light" id="btn-none">Desmarcar todos</button>
-    </div>
-    <div class="groups" id="groups" role="group" aria-label="Grupos"></div>
-    <p class="sel-summary" id="sel-summary" aria-live="polite"></p>
-    <div class="stats" id="stats"></div>
-    <div class="notice warn hidden" id="lid-warning"></div>
-    <div class="btn-row">
-      <button class="btn btn-main" id="btn-download-sel">Baixar planilha com os grupos marcados</button>
-      <button class="btn btn-light" id="btn-open-folder">Abrir a pasta dos arquivos</button>
-    </div>
-    <p class="notice error hidden" id="sel-error"></p>
-    <details style="margin-top:14px">
-      <summary style="cursor:pointer;font-weight:600">Outros arquivos (todos os grupos; CSV para Google Planilhas)</summary>
-      <div class="btn-row">
-        <a class="btn btn-light" href="/api/download?f=planilha_unificada.xlsx">Planilha com todos os grupos (Excel)</a>
-        <a class="btn btn-light" href="/api/download?f=contatos_unicos.csv">Contatos únicos (CSV)</a>
-        <a class="btn btn-light" href="/api/download?f=resumo_grupos.csv">Resumo dos grupos (CSV)</a>
-        <a class="btn btn-light" href="/api/download?f=sem_numero.csv">Sem número (CSV)</a>
-      </div>
-      <p class="muted">Para usar no Google Planilhas: abra sheets.new → Arquivo → Importar → Fazer upload → escolha o arquivo → "Inserir nova página".
-        A planilha de cada grupo fica na pasta <b>grupos</b>, dentro da pasta dos arquivos.</p>
-    </details>
-
-    <h3>Conferir na tela</h3>
-    <div class="tabs" role="tablist">
-      <button class="tab" role="tab" data-tab="unicos" aria-selected="true">Pessoas (únicas)</button>
-      <button class="tab" role="tab" data-tab="grupo" aria-selected="false">Por grupo</button>
-      <button class="tab" role="tab" data-tab="resumo" aria-selected="false">Resumo dos grupos</button>
-      <button class="tab" role="tab" data-tab="sem" aria-selected="false">Sem número</button>
-    </div>
-    <label for="search">Procurar</label>
-    <input type="search" id="search" placeholder="Nome, número ou grupo">
-    <div class="table-wrap"><table id="table"></table></div>
-    <p class="muted" id="table-count"></p>
-
-    <div class="btn-row"><button class="btn btn-light" id="btn-again">Ler os grupos de novo</button></div>
-  </section>
-
-  <!-- 4. Criar grupo (opcional) -->
-  <section class="card hidden" id="s-group">
-    <h2>4. Criar um grupo novo (opcional)</h2>
-    <p class="muted">As pessoas abaixo vêm dos grupos marcados acima. Desmarque quem não deve entrar no grupo novo.
-      O programa adiciona 10 pessoas de cada vez, com pausas entre elas, e para sozinho se perceber sinal de bloqueio.</p>
-    <div class="notice warn">Criar grupos é a ação de maior risco para o seu número. Na primeira vez, faça um teste com 2 ou 3 pessoas conhecidas.</div>
-    <div class="notice hidden" id="group-need-conn">Para criar o grupo, conecte seu WhatsApp no passo 1.</div>
-    <label for="people-search">Procurar pessoa</label>
-    <input type="search" id="people-search" placeholder="Nome ou número">
-    <div class="btn-row" style="margin-top:12px">
-      <button class="btn btn-light" id="btn-people-all">Marcar todas</button>
-      <button class="btn btn-light" id="btn-people-none">Desmarcar todas</button>
-    </div>
-    <div class="groups" id="people" role="group" aria-label="Pessoas do grupo novo"></div>
-    <p class="sel-summary" id="people-summary" aria-live="polite"></p>
-    <label for="group-name">Como o grupo vai se chamar?</label>
-    <input type="text" id="group-name" maxlength="100" placeholder="Ex.: Família Silva">
-    <div class="btn-row"><button class="btn btn-main" id="btn-preview">Conferir antes de criar</button></div>
-    <p class="notice error hidden" id="group-error"></p>
-    <div class="hidden" id="preview-box">
-      <div class="notice" id="preview-text" aria-live="polite"></div>
-      <div class="notice warn hidden" id="preview-warning"></div>
-      <div class="hidden" id="preview-invalid"><p><b>Ficarão de fora:</b></p><ul id="preview-invalid-list"></ul></div>
-      <div class="btn-row">
-        <button class="btn btn-main" id="btn-create-yes">Sim, criar o grupo</button>
-        <button class="btn btn-light" id="btn-create-no">Não, voltar</button>
-      </div>
-    </div>
-  </section>
-
-  <!-- 4b. Criando -->
-  <section class="card hidden" id="s-creating" aria-live="polite">
-    <div class="loading"><div class="spinner" aria-hidden="true"></div><div style="flex:1">
-      <h2>Criando o grupo...</h2>
-      <p class="muted" id="create-step">Começando...</p>
-      <div class="bar"><div id="create-bar"></div></div>
-      <p>Pode deixar esta página aberta. Não feche a janela preta do programa.</p>
-    </div></div>
-  </section>
-
-  <!-- 4c. Resultado da criação -->
-  <section class="card hidden" id="s-group-result">
-    <h2 id="gr-title"></h2>
-    <p class="muted" id="gr-when"></p>
-    <div class="notice warn hidden" id="gr-stopped"></div>
-    <div id="gr-invite-box" class="hidden">
-      <h3>Link de convite do grupo</h3>
-      <div class="invite" id="gr-invite"></div>
-      <div class="btn-row"><button class="btn btn-light" id="btn-copy-invite">Copiar link</button></div>
-    </div>
-    <div id="gr-failed-box" class="hidden">
-      <h3 id="gr-failed-title"></h3>
-      <p class="muted">O WhatsApp não deixou adicionar estas pessoas. Mande o link de convite: o botão abre o <b>seu</b> WhatsApp com a mensagem pronta, e você mesmo aperta enviar.</p>
-      <ul class="person-list" id="gr-failed"></ul>
-    </div>
-    <h3 id="gr-added-title"></h3>
-    <ul class="person-list" id="gr-added"></ul>
-    <div class="btn-row">
-      <a class="btn btn-light" href="/api/download?f=log_criacao.csv">Baixar o registro (CSV)</a>
-    </div>
-  </section>
-
-  <footer class="hidden" id="footer">
-    <div class="card">
-      <h2 style="font-size:21px">Conexão</h2>
-      <p class="muted">"Desconectar" fecha a conexão e mantém o WhatsApp salvo neste computador. "Sair e esquecer" remove este computador dos aparelhos conectados do seu WhatsApp.</p>
-      <div class="btn-row">
-        <button class="btn btn-light" id="btn-disconnect">Desconectar</button>
-        <button class="btn btn-danger" id="btn-forget">Sair e esquecer este WhatsApp</button>
-      </div>
-    </div>
-  </footer>
+<main class="container">
+  <ol class="stepper" id="stepper" aria-label="Etapas"></ol>
+  <section class="panel" id="panel" aria-live="polite"></section>
 </main>
+
+<div class="actionbar hidden" id="actionbar"><div class="container" id="actionbar-inner"></div></div>
+<div class="modal hidden" id="modal" role="dialog" aria-modal="true"><div class="box" id="modal-box"></div></div>
 
 <script>
 const $ = (id) => document.getElementById(id)
-const SECTIONS = ['s-error', 's-connect', 's-scan', 's-wait', 's-ready', 's-extracting', 's-result', 's-group', 's-creating', 's-group-result']
-let lastExtractedAt = null
-let result = null
-let tab = 'unicos'
-let selected = new Set()
-let excluded = new Set() // pessoas desmarcadas para o grupo novo
-let lastCreation = null
-let lastCreationAt = null
-let previewId = null
-let isReady = false
-const extra = () => [...(result ? ['s-result', 's-group'] : []), ...(lastCreation ? ['s-group-result'] : [])]
-
+const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content }
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
+const plural = (n, a, b) => `${n} ${n === 1 ? a : b}`
+const fmtPhone = (n) => { if (!n) return ''; const m = String(n).match(/^55(\d{2})(\d{4,5})(\d{4})$/); return m ? `(${m[1]}) ${m[2]}-${m[3]}` : '+' + n }
 async function api(path, body) {
   const opt = body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
-  const r = await fetch(path, opt)
-  return r.json()
+  return (await fetch(path, opt)).json()
 }
-function show(...ids) { SECTIONS.forEach((s) => $(s).classList.toggle('hidden', !ids.includes(s))) }
-const fmtPhone = (n) => {
-  if (!n) return ''
-  const m = String(n).match(/^55(\d{2})(\d{4,5})(\d{4})$/)
-  return m ? `+55 (${m[1]}) ${m[2]}-${m[3]}` : '+' + n
-}
-
-const STEPS_QR = [
-  'Abra o <b>WhatsApp</b> no celular.',
-  'Toque em <b>Configurações</b> (no iPhone, embaixo à direita; no Android, nos três pontinhos ⋮).',
-  'Toque em <b>Aparelhos conectados</b>.',
-  'Toque em <b>Conectar um aparelho</b>.',
-  'Aponte a câmera do celular para o quadrado ao lado.'
-]
-const STEPS_CODE = [
-  'Abra o <b>WhatsApp</b> no celular.',
-  'Toque em <b>Configurações</b> (no iPhone, embaixo à direita; no Android, nos três pontinhos ⋮).',
-  'Toque em <b>Aparelhos conectados</b> e depois em <b>Conectar um aparelho</b>.',
-  'Na tela da câmera, toque em <b>Conectar com número de telefone</b>.',
-  'Digite o código que aparece aqui.'
-]
-
-async function tick() {
-  let s
-  try { s = await api('/api/state') } catch { $('pill').textContent = 'Programa fechado'; return }
-  const connected = ['syncing', 'ready', 'extracting', 'creating'].includes(s.phase)
-  isReady = s.phase === 'ready'
-  $('group-need-conn').classList.toggle('hidden', isReady)
-  $('pill').textContent = connected ? `Conectado: ${fmtPhone(s.me?.number)}` : s.phase === 'waiting_scan' ? 'Aguardando o celular' : 'Desconectado'
-  $('footer').classList.toggle('hidden', !(connected || s.hasSession))
-
-  if (s.phase === 'error') {
-    $('error-text').textContent = s.error
-    show('s-error')
-  } else if (s.phase === 'idle') {
-    $('btn-qr').textContent = s.hasSession ? 'Conectar de novo' : 'Conectar com QR code'
-    $('btn-show-phone').classList.toggle('hidden', s.hasSession)
-    if (s.hasSession) $('phone-box').classList.add('hidden')
-    show('s-connect', ...extra())
-  } else if (s.phase === 'connecting') {
-    $('wait-title').textContent = 'Conectando...'
-    $('wait-text').textContent = 'Aguarde alguns segundos.'
-    show('s-wait')
-  } else if (s.phase === 'waiting_scan') {
-    const isCode = !!s.pairingCode
-    $('qr').classList.toggle('hidden', isCode)
-    $('code').classList.toggle('hidden', !isCode)
-    if (isCode) $('code').textContent = s.pairingCode.replace(/^(.{4})(.{4})$/, '$1-$2')
-    else if (s.qrSvg && $('qr').dataset.svg !== s.qrSvg) { $('qr').innerHTML = s.qrSvg; $('qr').dataset.svg = s.qrSvg }
-    $('scan-hint').textContent = isCode ? 'Este é o seu código de conexão.' : ''
-    const steps = isCode ? STEPS_CODE : STEPS_QR
-    const html = steps.map((t) => `<li>${t}</li>`).join('')
-    if ($('steps').innerHTML !== html) $('steps').innerHTML = html
-    show('s-scan')
-  } else if (s.phase === 'syncing') {
-    $('wait-title').textContent = 'Conectado! Lendo seus contatos...'
-    $('wait-text').textContent = `Isso pode levar até 2 minutos na primeira vez. Contatos encontrados: ${s.contactsCached}. Pode deixar esta página aberta.`
-    show('s-wait')
-  } else if (s.phase === 'ready') {
-    $('ready-who').innerHTML = `Conectado como <b>${escapeHtml(s.me?.name || '')}</b> ${fmtPhone(s.me?.number)}.`
-    show('s-ready', ...extra())
-  } else if (s.phase === 'extracting') {
-    const p = s.progress || {}
-    $('extract-step').textContent = p.total ? `${p.step} (${p.current} de ${p.total})` : (p.step || '')
-    $('extract-bar').style.width = p.total ? `${Math.round((p.current / p.total) * 100)}%` : '8%'
-    show('s-extracting')
-  } else if (s.phase === 'creating') {
-    const p = s.progress || {}
-    $('create-step').textContent = (p.step || '') + (p.total ? ` (${p.current} de ${p.total} pessoas processadas)` : '')
-    $('create-bar').style.width = p.total ? `${Math.max(4, Math.round((p.current / p.total) * 100))}%` : '4%'
-    show('s-creating')
-  }
-  if (s.phase === 'ready' || s.phase === 'idle') { await loadResult(); await loadCreation() }
+function modal({ title, text, ok = 'Confirmar', cancel = 'Cancelar', danger = false }) {
+  return new Promise((resolve) => {
+    $('modal-box').innerHTML = `<h3>${esc(title)}</h3><div class="muted">${text}</div>
+      <div class="row"><button class="btn btn-ghost" data-r="0">${esc(cancel)}</button><button class="btn ${danger ? 'btn-danger' : 'btn-primary'}" data-r="1">${esc(ok)}</button></div>`
+    $('modal').classList.remove('hidden')
+    $('modal-box').querySelector('[data-r="1"]').focus()
+    $('modal-box').onclick = (e) => { const r = e.target.dataset.r; if (r === undefined) return; $('modal').classList.add('hidden'); resolve(r === '1') }
+  })
 }
 
-function escapeHtml(t) { const d = document.createElement('div'); d.textContent = t ?? ''; return d.innerHTML }
+const STEPS = ['Conectar', 'Ler grupos', 'Escolher grupos', 'Planilha', 'Criar grupo']
+let S = {}
+let step = 0
+let connectMode = null
+let result = null, resultAt = null
+let creation = null, creationAt = null
+let selected = new Set()
+let excluded = new Set()
+let groupQuery = '', peopleQuery = '', tableQuery = '', tab = 'unicos'
+let groupName = '', createView = 'people'
+let lastKey = ''
 
-async function loadResult() {
-  const r = await api('/api/result')
-  if (!r || r.extractedAt === lastExtractedAt) return
-  result = r; lastExtractedAt = r.extractedAt
-  selected = new Set(r.porGrupo.map((g) => g.id))
-  $('result-when').textContent = `Lido em ${new Date(r.extractedAt).toLocaleString('pt-BR')}. Seu próprio número não entra na lista de pessoas.`
-  renderGroups()
-  renderSelection()
-  tick()
-}
+const connected = () => ['syncing', 'ready', 'extracting', 'creating'].includes(S.phase)
+const busy = () => ['connecting', 'waiting_scan', 'syncing', 'extracting', 'creating'].includes(S.phase)
 
-// Mesmo cálculo do servidor (buildSelection): só os grupos marcados.
 function view() {
   const porGrupo = result.porGrupo.filter((g) => selected.has(g.id))
   const names = new Set(porGrupo.map((g) => g.name))
@@ -399,188 +232,310 @@ function view() {
     .map(([n, u]) => [n, u.nome, u.grupos.length, u.grupos.join(' ; ')])
   return { porGrupo, unicos, resumo: result.resumo.filter((x) => selected.has(x[1])), semNumero: result.semNumero.filter((x) => names.has(x[1])) }
 }
+const chosen = () => view().unicos.filter((r) => !excluded.has(r[0]))
 
-function renderGroups() {
-  const q = $('group-search').value.trim().toLowerCase()
-  const box = $('groups'); box.innerHTML = ''
-  result.porGrupo.filter((g) => !q || g.name.toLowerCase().includes(q)).forEach((g) => {
-    const lab = document.createElement('label'); lab.className = 'group-item'
-    const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = selected.has(g.id)
-    cb.onchange = () => { cb.checked ? selected.add(g.id) : selected.delete(g.id); renderSelection() }
-    const n = document.createElement('span'); n.className = 'gname'; n.textContent = g.name
-    const c = document.createElement('span'); c.className = 'gcount'; c.textContent = `${g.rows.length} participante${g.rows.length === 1 ? '' : 's'}`
-    lab.append(cb, n, c); box.appendChild(lab)
-  })
-  if (!box.children.length) box.innerHTML = '<p style="padding:12px 16px">Nenhum grupo com esse nome.</p>'
+async function tick() {
+  try { S = await api('/api/state') } catch { $('chip-text').textContent = 'Programa fechado'; return }
+  if (S.phase === 'ready' || S.phase === 'idle') {
+    const r = await api('/api/result')
+    if (r && r.extractedAt !== resultAt) {
+      const fresh = !!resultAt || step === 1
+      result = r; resultAt = r.extractedAt
+      selected = new Set(r.porGrupo.map((g) => g.id)); excluded = new Set()
+      if (fresh || step === 0) step = 2
+    }
+    const c = await api('/api/group/last')
+    if (c && c.finishedAt !== creationAt) { creation = c; creationAt = c.finishedAt }
+  }
+  const p = S.phase
+  if (['connecting', 'waiting_scan', 'syncing', 'error'].includes(p) || (p === 'idle' && !result)) step = 0
+  else if (p === 'extracting') step = 1
+  else if (p === 'creating') { step = 4; createView = 'done' }
+  else if (p === 'ready' && !result) step = 1
+  render()
 }
 
-function renderSelection() {
+function render() {
+  const on = connected()
+  $('chip').classList.toggle('on', on || !!S.hasSession)
+  $('chip-text').textContent = on ? `Conectado · ${fmtPhone(S.me?.number)}` : S.phase === 'waiting_scan' ? 'Aguardando o celular' : 'Desconectado'
+  const maxStep = result ? 4 : (S.phase === 'ready' ? 1 : 0)
+  $('stepper').innerHTML = STEPS.map((t, i) => `<li><button data-step="${i}" ${i > maxStep || busy() ? 'disabled' : ''} class="${i < step ? 'done' : i === step ? 'current' : ''}" ${i === step ? 'aria-current="step"' : ''}>
+      <div class="bar"></div><span class="lbl">${i + 1}. ${t}</span></button></li>`).join('')
+  const key = JSON.stringify([step, S.phase, connectMode, S.qrSvg?.length, S.pairingCode, S.contactsCached, S.progress, S.error, resultAt, creationAt, createView, S.hasSession, on])
+  if (key === lastKey) return
+  lastKey = key
+  ;[renderConnect, renderRead, renderGroups, renderSheet, renderCreate][step]()
+}
+function setPanel(html) { $('panel').innerHTML = ''; $('panel').append(h(html)) }
+function setBar(html) {
+  if (!html) { $('actionbar').classList.add('hidden'); return }
+  $('actionbar-inner').innerHTML = html; $('actionbar').classList.remove('hidden')
+}
+function go(n) { step = n; lastKey = ''; render(); window.scrollTo({ top: 0, behavior: 'smooth' }) }
+const rerender = () => { lastKey = ''; render() }
+
+// ---------- 1. Conectar ----------
+const STEPS_QR = ['Abra o <b>WhatsApp</b> no celular.', 'Toque em <b>Configurações</b> (iPhone: embaixo à direita · Android: nos três pontinhos ⋮).',
+  'Toque em <b>Aparelhos conectados</b> e depois em <b>Conectar um aparelho</b>.', 'Aponte a câmera para o quadrado ao lado.']
+const STEPS_CODE = ['Abra o <b>WhatsApp</b> no celular.', 'Toque em <b>Configurações</b> (iPhone: embaixo à direita · Android: nos três pontinhos ⋮).',
+  'Toque em <b>Aparelhos conectados</b> e depois em <b>Conectar um aparelho</b>.', 'Toque em <b>Conectar com número de telefone</b> e digite o código ao lado.']
+
+function renderConnect() {
+  setBar(null)
+  if (S.phase === 'error') {
+    setPanel(`<p class="kicker">Algo deu errado</p><h1>Não foi possível continuar</h1><div class="note error">${esc(S.error)}</div>`)
+    setBar(`<span class="spacer"></span><button class="btn btn-primary" id="b-retry">Tentar de novo</button>`)
+    $('b-retry').onclick = async () => { await api('/api/reset-error', {}); connectMode = null; tick() }
+    return
+  }
+  if (S.phase === 'connecting' || (S.phase === 'waiting_scan' && !S.qrSvg && !S.pairingCode)) {
+    setPanel(`<div class="loading"><div class="spinner"></div><h1>Conectando...</h1><p class="lead">Isso leva alguns segundos.</p></div>`); return
+  }
+  if (S.phase === 'syncing') {
+    setPanel(`<div class="loading"><div class="spinner"></div><p class="kicker">Conectado</p><h1>Lendo seus contatos...</h1>
+      <p class="lead">Na primeira vez pode levar até 2 minutos.<br>Contatos encontrados: <b>${S.contactsCached}</b></p></div>`); return
+  }
+  if (S.phase === 'waiting_scan') {
+    const isCode = !!S.pairingCode
+    setPanel(`<p class="kicker">Etapa 1 de 5</p><h1>${isCode ? 'Digite este código no celular' : 'Escaneie com o celular'}</h1>
+      <div class="connect"><div>${isCode ? `<div class="code">${esc(S.pairingCode.replace(/^(.{4})(.{4})$/, '$1-$2'))}</div>` : `<div class="qr" role="img" aria-label="QR code">${S.qrSvg}</div>`}
+        <p class="muted small" style="text-align:center">Se demorar, ${isCode ? 'o código' : 'o QR'} se renova sozinho.</p></div>
+        <ol class="steps">${(isCode ? STEPS_CODE : STEPS_QR).map((t) => `<li><span>${t}</span></li>`).join('')}</ol></div>`)
+    setBar(`<button class="btn btn-ghost" id="b-cancel">Cancelar</button>`)
+    $('b-cancel').onclick = async () => { await api('/api/disconnect', { forget: false }); connectMode = null; tick() }
+    return
+  }
+  if (S.hasSession) {
+    setPanel(`<p class="kicker">Etapa 1 de 5</p><h1>Conectar seu WhatsApp</h1><p class="lead">Seu WhatsApp já está salvo neste computador. É só conectar.</p>`)
+    setBar(`<span class="spacer"></span><button class="btn btn-primary" id="b-reconnect">Conectar</button>`)
+    $('b-reconnect').onclick = async () => { await api('/api/connect', {}); tick() }
+    return
+  }
+  if (connectMode === 'code') {
+    setPanel(`<p class="kicker">Etapa 1 de 5</p><h1>Qual é o seu número?</h1><p class="lead">Vamos gerar um código para você digitar no WhatsApp.</p>
+      <label class="field" for="phone">Número do WhatsApp com DDD</label>
+      <input type="tel" id="phone" inputmode="numeric" autocomplete="tel" placeholder="(11) 99999-9999" style="max-width:360px">
+      <p class="muted small">O +55 do Brasil é colocado automaticamente.</p><div class="note error hidden" id="phone-err"></div>`)
+    setBar(`<button class="btn btn-ghost" id="b-back">Voltar</button><span class="spacer"></span><button class="btn btn-primary" id="b-code">Gerar código</button>`)
+    $('phone').focus()
+    $('b-back').onclick = () => { connectMode = null; rerender() }
+    const send = async () => {
+      let n = $('phone').value.replace(/\D/g, '')
+      if (n.length === 10 || n.length === 11) n = '55' + n
+      if (n.length < 12 || n.length > 13) { $('phone-err').textContent = 'Confira o número: digite o DDD e o número, por exemplo (11) 99999-9999.'; $('phone-err').classList.remove('hidden'); return }
+      await api('/api/connect', { phone: n }); tick()
+    }
+    $('b-code').onclick = send
+    $('phone').onkeydown = (e) => { if (e.key === 'Enter') send() }
+    return
+  }
+  setPanel(`<p class="kicker">Etapa 1 de 5</p><h1>Conecte seu WhatsApp</h1>
+    <p class="lead">O programa lê os participantes dos seus grupos e monta uma planilha. Ele não envia mensagens.</p>
+    <div class="options">
+      <button class="option" id="o-qr"><div class="ico">📷</div><b>Com QR code</b><span>Aponte a câmera do celular para a tela do computador.</span></button>
+      <button class="option" id="o-code"><div class="ico">🔢</div><b>Com um código</b><span>Digite seu número e receba um código de 8 letras para colocar no WhatsApp.</span></button>
+    </div>`)
+  $('o-qr').onclick = async () => { connectMode = 'qr'; await api('/api/connect', {}); tick() }
+  $('o-code').onclick = () => { connectMode = 'code'; rerender() }
+}
+
+// ---------- 2. Ler grupos ----------
+function renderRead() {
+  if (S.phase === 'extracting') {
+    const p = S.progress || {}
+    const pct = p.total ? Math.max(4, Math.round((p.current / p.total) * 100)) : 6
+    setPanel(`<div class="loading"><div class="spinner"></div><h1>Lendo seus grupos...</h1><p class="lead">${esc(p.step || 'Começando...')}${p.total ? ` (${p.current} de ${p.total})` : ''}</p>
+      <div class="progress"><div style="width:${pct}%"></div></div></div>`)
+    setBar(null); return
+  }
+  setPanel(`<p class="kicker">Etapa 2 de 5</p><h1>Ler os participantes dos grupos</h1>
+    <p class="lead">${connected() ? `Conectado como <b>${esc(S.me?.name || '')}</b> · ${fmtPhone(S.me?.number)}. ` : ''}Leva de alguns segundos a poucos minutos.</p>
+    ${result ? `<div class="note info">Última leitura: ${new Date(result.extractedAt).toLocaleString('pt-BR')}. Ler de novo atualiza a lista.</div>` : ''}
+    ${connected() ? '' : '<div class="note info">Para ler de novo, conecte seu WhatsApp (etapa 1).</div>'}`)
+  setBar(`${result ? '<button class="btn btn-ghost" id="b-skip">Usar a última leitura</button>' : ''}<span class="spacer"></span><button class="btn btn-primary" id="b-read" ${S.phase === 'ready' ? '' : 'disabled'}>Ler meus grupos agora</button>`)
+  $('b-read').onclick = async () => { await api('/api/extract', {}); tick() }
+  if (result) $('b-skip').onclick = () => go(2)
+}
+
+// ---------- 3. Escolher grupos ----------
+function renderGroups() {
+  setPanel(`<p class="kicker">Etapa 3 de 5</p><h1>Quais grupos entram na planilha?</h1>
+    <p class="lead">Todos começam marcados. Desmarque os que você não quer.</p>
+    <div class="list-tools"><input type="search" id="g-q" placeholder="Procurar grupo" value="${esc(groupQuery)}">
+      <button class="btn-link" id="g-all">Marcar todos</button><button class="btn-link" id="g-none">Desmarcar todos</button></div>
+    <div class="list" id="g-list"></div>
+    <div class="row" style="margin-top:14px"><button class="btn-link" id="g-reread">Ler os grupos de novo</button></div>`)
+  $('g-q').oninput = (e) => { groupQuery = e.target.value; drawGroupList() }
+  $('g-all').onclick = () => { result.porGrupo.forEach((g) => selected.add(g.id)); drawGroupList(); groupsBar() }
+  $('g-none').onclick = () => { selected.clear(); drawGroupList(); groupsBar() }
+  $('g-reread').onclick = () => go(1)
+  drawGroupList(); groupsBar()
+}
+function drawGroupList() {
+  const q = groupQuery.trim().toLowerCase()
+  const items = result.porGrupo.filter((g) => !q || g.name.toLowerCase().includes(q))
+  $('g-list').innerHTML = items.length ? '' : '<div class="empty">Nenhum grupo com esse nome.</div>'
+  items.forEach((g) => {
+    const row = h(`<label class="check-row"><input type="checkbox" ${selected.has(g.id) ? 'checked' : ''}><span class="t">${esc(g.name)}${g.type !== 'grupo' ? `<small>${esc(g.type)}</small>` : ''}</span><span class="badge">${plural(g.rows.length, 'pessoa', 'pessoas')}</span></label>`)
+    row.querySelector('input').onchange = (e) => { e.target.checked ? selected.add(g.id) : selected.delete(g.id); groupsBar() }
+    $('g-list').append(row)
+  })
+}
+function groupsBar() {
+  const v = view()
+  setBar(`<div class="summary">${plural(v.porGrupo.length, 'grupo marcado', 'grupos marcados')}<small>${plural(v.unicos.length, 'pessoa diferente', 'pessoas diferentes')}</small></div>
+    <button class="btn btn-primary" id="b-next" ${v.porGrupo.length ? '' : 'disabled'}>Continuar →</button>`)
+  $('b-next').onclick = () => go(3)
+}
+
+// ---------- 4. Planilha ----------
+function renderSheet() {
   const v = view()
   const semNome = v.unicos.filter((x) => !x[1]).length
   const lids = new Set(v.semNumero.map((x) => x[0])).size
-  $('sel-summary').textContent = `${v.porGrupo.length} de ${result.porGrupo.length} grupos marcados · ${v.unicos.length} pessoas diferentes`
-  $('stats').innerHTML = [[v.porGrupo.length, 'grupos marcados'], [v.unicos.length, 'pessoas diferentes'], [semNome, 'sem nome salvo'], [lids, 'sem número visível']]
-    .map(([n, t]) => `<div class="stat"><b>${n}</b>${t}</div>`).join('')
-  $('lid-warning').classList.toggle('hidden', lids === 0)
-  $('lid-warning').textContent = `O WhatsApp escondeu o número de ${lids} pessoa(s). Elas estão na aba "Sem número" da planilha, com o grupo de cada uma.`
-  $('btn-download-sel').disabled = v.porGrupo.length === 0
-  $('btn-download-sel').style.opacity = v.porGrupo.length ? 1 : .5
-  $('sel-error').classList.add('hidden')
-  renderTable()
-  renderPeople()
-}
-
-// ---------- grupo novo ----------
-const chosenNumbers = () => view().unicos.map((r) => r[0]).filter((n) => !excluded.has(n))
-function hidePreview() { previewId = null; $('preview-box').classList.add('hidden'); $('group-error').classList.add('hidden') }
-
-function renderPeople() {
-  if (!result) return
-  const q = $('people-search').value.trim().toLowerCase()
-  const qd = q.replace(/\D/g, '')
-  const all = view().unicos
-  const box = $('people'); box.innerHTML = ''
-  all.filter((r) => !q || (r[1] || '').toLowerCase().includes(q) || (qd && r[0].includes(qd))).slice(0, 1000).forEach((r) => {
-    const lab = document.createElement('label'); lab.className = 'group-item'
-    const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !excluded.has(r[0])
-    cb.onchange = () => { cb.checked ? excluded.delete(r[0]) : excluded.add(r[0]); updatePeopleSummary(); hidePreview() }
-    const n = document.createElement('span'); n.className = 'gname'; n.textContent = r[1] || '(sem nome)'
-    const c = document.createElement('span'); c.className = 'gcount'; c.textContent = fmtPhone(r[0])
-    lab.append(cb, n, c); box.appendChild(lab)
-  })
-  if (!box.children.length) box.innerHTML = '<p style="padding:12px 16px">Ninguém encontrado.</p>'
-  updatePeopleSummary()
-}
-function updatePeopleSummary() {
-  const n = chosenNumbers().length
-  $('people-summary').textContent = `${n} pessoa${n === 1 ? '' : 's'} escolhida${n === 1 ? '' : 's'} para o grupo novo`
-  $('btn-preview').disabled = n === 0
-  $('btn-preview').style.opacity = n ? 1 : .5
-}
-
-async function loadCreation() {
-  const c = await api('/api/group/last')
-  if (!c || c.finishedAt === lastCreationAt) return
-  lastCreation = c; lastCreationAt = c.finishedAt
-  $('gr-title').textContent = c.groupId ? `Grupo "${c.name}" criado — ${c.added.length} pessoa(s) entraram` : `O grupo "${c.name}" não foi criado`
-  $('gr-when').textContent = `Em ${new Date(c.finishedAt).toLocaleString('pt-BR')}.`
-  $('gr-stopped').classList.toggle('hidden', !c.stoppedEarly)
-  $('gr-stopped').textContent = `Paramos por segurança: ${c.stopReason} ${c.groupId ? `O grupo ficou com ${c.added.length} pessoa(s). ` : ''}Recomendamos esperar até amanhã antes de tentar de novo.`
-  $('gr-invite-box').classList.toggle('hidden', !c.inviteLink)
-  $('gr-invite').textContent = c.inviteLink || ''
-  const failedList = $('gr-failed'); failedList.innerHTML = ''
-  c.failed.forEach((f) => {
-    const li = document.createElement('li')
-    const who = document.createElement('span'); who.className = 'who'
-    who.textContent = `${f.name || '(sem nome)'} — ${fmtPhone(f.number)}`
-    const why = document.createElement('span'); why.className = 'why'; why.textContent = f.reason; who.appendChild(why)
-    li.appendChild(who)
-    if (c.inviteLink && f.code !== '404') {
-      const a = document.createElement('a'); a.className = 'btn btn-light btn-small'; a.target = '_blank'; a.rel = 'noopener'
-      a.textContent = 'Mandar convite pelo meu WhatsApp'
-      a.href = `https://wa.me/${f.number}?text=${encodeURIComponent(`Oi! Criei o grupo "${c.name}" no WhatsApp e quero te convidar. Para entrar, é só tocar no link: ${c.inviteLink}`)}`
-      li.appendChild(a)
-    }
-    failedList.appendChild(li)
-  })
-  $('gr-failed-box').classList.toggle('hidden', !c.failed.length)
-  $('gr-failed-title').textContent = `Não entraram (${c.failed.length})`
-  $('gr-added-title').textContent = `Entraram (${c.added.length})`
-  const addedList = $('gr-added'); addedList.innerHTML = ''
-  c.added.forEach((p) => { const li = document.createElement('li'); li.textContent = `${p.name || '(sem nome)'} — ${fmtPhone(p.number)}`; addedList.appendChild(li) })
-  if (!c.added.length) addedList.innerHTML = '<li>Ninguém.</li>'
-  tick()
-}
-
-function renderTable() {
-  if (!result) return
-  const v = view()
-  const q = $('search').value.trim().toLowerCase()
-  const defs = {
-    unicos: { head: ['Nome', 'Número', 'Qtd. de grupos', 'Grupos'], rows: v.unicos.map((r) => [r[1], fmtPhone(r[0]), r[2], r[3]]) },
-    grupo: { head: ['Grupo', 'Nome', 'Número', 'Admin'], rows: v.porGrupo.flatMap((g) => g.rows.map((r) => [r[0], r[2], fmtPhone(r[1]), r[3]])) },
-    resumo: { head: ['Grupo', 'Participantes', 'Tipo'], rows: v.resumo.map((r) => [r[0], r[2], r[3]]) },
-    sem: { head: ['Identificador interno', 'Grupo', 'Nome', 'Admin'], rows: v.semNumero }
+  setPanel(`<p class="kicker">Etapa 4 de 5</p><h1>Sua planilha está pronta</h1>
+    <p class="lead">Lido em ${new Date(result.extractedAt).toLocaleString('pt-BR')}. Seu número fica de fora da lista.</p>
+    <div class="stats">
+      <div class="stat"><b>${v.porGrupo.length}</b><span>grupos</span></div>
+      <div class="stat"><b>${v.unicos.length}</b><span>pessoas diferentes</span></div>
+      <div class="stat"><b>${semNome}</b><span>sem nome salvo</span></div>
+      <div class="stat"><b>${lids}</b><span>sem número visível</span></div>
+    </div>
+    ${lids ? `<div class="note warn">O WhatsApp escondeu o número de ${plural(lids, 'pessoa', 'pessoas')}. Elas aparecem na aba "Sem número" da planilha.</div>` : ''}
+    <div class="download"><div class="ico">📊</div><div class="t"><b>Planilha do Excel</b><span class="muted small">Abas: Únicos, Por grupo, Resumo e Sem número</span></div>
+      <button class="btn btn-primary" id="b-dl">Baixar planilha</button></div>
+    <div class="note error hidden" id="dl-err"></div>
+    <div class="row" style="margin-top:12px"><button class="btn-link" id="b-folder">Abrir a pasta dos arquivos</button>
+      <a class="btn-link" href="/api/download?f=contatos_unicos.csv">CSV para Google Planilhas (todos os grupos)</a></div>
+    <details><summary>Conferir a lista aqui na tela</summary><div class="inner">
+      <div class="tabs" role="tablist">${[['unicos', 'Pessoas'], ['grupo', 'Por grupo'], ['resumo', 'Resumo'], ['sem', 'Sem número']]
+        .map(([k, t]) => `<button class="tab" role="tab" data-tab="${k}" aria-selected="${tab === k}">${t}</button>`).join('')}</div>
+      <input type="search" id="t-q" placeholder="Procurar nome, número ou grupo" value="${esc(tableQuery)}">
+      <div class="table-wrap" style="margin-top:12px"><table id="table"></table></div><p class="muted small" id="t-count"></p></div></details>`)
+  $('b-dl').onclick = async () => {
+    const r = await api('/api/selection', { groupIds: [...selected] })
+    if (r.error) { $('dl-err').textContent = r.error; $('dl-err').classList.remove('hidden'); return }
+    location.href = '/api/download?f=' + encodeURIComponent(r.file)
   }
-  const d = defs[tab]
-  const rows = q ? d.rows.filter((r) => r.join(' ').toLowerCase().includes(q) || r.join(' ').replace(/\D/g, '').includes(q.replace(/\D/g, '') || '§')) : d.rows
-  const table = $('table'); table.innerHTML = ''
-  const thead = table.createTHead().insertRow()
-  d.head.forEach((h) => { const th = document.createElement('th'); th.textContent = h; thead.appendChild(th) })
-  const tb = table.createTBody()
-  rows.slice(0, 2000).forEach((r) => { const tr = tb.insertRow(); r.forEach((v) => { tr.insertCell().textContent = v === '' ? '—' : v }) })
-  if (!rows.length) { const td = tb.insertRow().insertCell(); td.colSpan = d.head.length; td.textContent = 'Nada encontrado.' }
-  $('table-count').textContent = `${rows.length} linha(s)` + (rows.length > 2000 ? ' (mostrando as 2000 primeiras; a planilha tem todas)' : '')
+  $('b-folder').onclick = () => api('/api/open-folder', {})
+  $('t-q').oninput = (e) => { tableQuery = e.target.value; drawTable() }
+  document.querySelectorAll('.tab').forEach((b) => b.onclick = () => { tab = b.dataset.tab; document.querySelectorAll('.tab').forEach((x) => x.setAttribute('aria-selected', x === b)); drawTable() })
+  drawTable()
+  setBar(`<button class="btn btn-ghost" id="b-back">← Grupos</button><span class="spacer"></span><button class="btn btn-ghost" id="b-create">Criar um grupo com essas pessoas →</button>`)
+  $('b-back').onclick = () => go(2)
+  $('b-create').onclick = () => { createView = 'people'; go(4) }
+}
+function drawTable() {
+  const v = view(); const q = tableQuery.trim().toLowerCase(); const qd = q.replace(/\D/g, '')
+  const defs = {
+    unicos: [['Nome', 'Número', 'Grupos'], v.unicos.map((r) => [r[1], fmtPhone(r[0]), `${r[2]} · ${r[3]}`])],
+    grupo: [['Grupo', 'Nome', 'Número', 'Admin'], v.porGrupo.flatMap((g) => g.rows.map((r) => [r[0], r[2], fmtPhone(r[1]), r[3]]))],
+    resumo: [['Grupo', 'Participantes', 'Tipo'], v.resumo.map((r) => [r[0], r[2], r[3]])],
+    sem: [['Identificador', 'Grupo', 'Nome', 'Admin'], v.semNumero]
+  }
+  const [head, all] = defs[tab]
+  const rows = all.filter((r) => !q || r.join(' ').toLowerCase().includes(q) || (qd && r.join('').replace(/\D/g, '').includes(qd)))
+  $('table').innerHTML = `<thead><tr>${head.map((x) => `<th>${x}</th>`).join('')}</tr></thead><tbody>${
+    rows.slice(0, 1500).map((r) => `<tr>${r.map((c) => `<td>${c === '' ? '—' : esc(c)}</td>`).join('')}</tr>`).join('') ||
+    `<tr><td colspan="${head.length}" class="empty">Nada encontrado.</td></tr>`}</tbody>`
+  $('t-count').textContent = plural(rows.length, 'linha', 'linhas')
 }
 
-// ---------- botões ----------
-$('btn-qr').onclick = async () => { show('s-wait'); await api('/api/connect', {}); tick() }
-$('btn-show-phone').onclick = () => { $('phone-box').classList.remove('hidden'); $('phone').focus() }
-$('btn-code').onclick = async () => {
-  let n = $('phone').value.replace(/\D/g, '')
-  if (n.length === 10 || n.length === 11) n = '55' + n
-  if (n.length < 12 || n.length > 13) { alert('Confira o número: digite o DDD e o número, por exemplo 11 99999-9999.'); return }
-  show('s-wait'); await api('/api/connect', { phone: n }); tick()
+// ---------- 5. Criar grupo ----------
+function renderCreate() {
+  if (S.phase === 'creating') {
+    const p = S.progress || {}
+    const pct = p.total ? Math.max(4, Math.round((p.current / p.total) * 100)) : 4
+    setPanel(`<div class="loading"><div class="spinner"></div><h1>Criando o grupo...</h1><p class="lead">${esc(p.step || 'Começando...')}</p>
+      <div class="progress"><div style="width:${pct}%"></div></div>
+      <p class="muted" style="margin-top:18px">${p.total ? `${p.current} de ${p.total} pessoas processadas · ` : ''}Não feche a janela preta do programa.</p></div>`)
+    setBar(null); return
+  }
+  if (createView === 'done' && creation) return renderCreation()
+
+  setPanel(`<p class="kicker">Etapa 5 de 5 · opcional</p><h1>Criar um grupo novo</h1>
+    <p class="lead">Dê um nome e escolha quem entra. Antes de criar, você confere tudo.</p>
+    ${connected() ? '' : '<div class="note info">Para criar o grupo, conecte seu WhatsApp primeiro (etapa 1).</div>'}
+    <label class="field" for="g-name">Nome do grupo</label>
+    <input type="text" id="g-name" maxlength="100" placeholder="Ex.: Família Silva" value="${esc(groupName)}">
+    <h2>Quem entra</h2>
+    <div class="list-tools"><input type="search" id="p-q" placeholder="Procurar nome ou número" value="${esc(peopleQuery)}">
+      <button class="btn-link" id="p-all">Marcar todas</button><button class="btn-link" id="p-none">Desmarcar todas</button></div>
+    <div class="list" id="p-list"></div>
+    <div class="note warn">Criar grupos é a ação de maior risco para o seu número. Na primeira vez, teste com 2 ou 3 pessoas conhecidas.</div>
+    <div class="note error hidden" id="c-err"></div>
+    ${creation ? '<button class="btn-link" id="b-last">Ver o resultado do último grupo criado</button>' : ''}`)
+  $('g-name').oninput = (e) => { groupName = e.target.value }
+  $('p-q').oninput = (e) => { peopleQuery = e.target.value; drawPeople() }
+  $('p-all').onclick = () => { excluded.clear(); drawPeople(); createBar() }
+  $('p-none').onclick = () => { view().unicos.forEach((r) => excluded.add(r[0])); drawPeople(); createBar() }
+  if (creation) $('b-last').onclick = () => { createView = 'done'; rerender() }
+  drawPeople(); createBar()
 }
-$('btn-cancel-scan').onclick = async () => { await api('/api/disconnect', { forget: false }); tick() }
-$('btn-extract').onclick = async () => { await api('/api/extract', {}); tick() }
-$('btn-again').onclick = async () => { await api('/api/extract', {}); window.scrollTo({ top: 0, behavior: 'smooth' }); tick() }
-$('btn-open-folder').onclick = () => api('/api/open-folder', {})
-$('btn-error-ok').onclick = async () => { await api('/api/reset-error', {}); tick() }
-$('btn-disconnect').onclick = async () => { await api('/api/disconnect', { forget: false }); tick() }
-$('btn-forget').onclick = async () => {
-  if (!confirm('Sair e esquecer este WhatsApp?\n\nEste computador será removido dos aparelhos conectados. Para usar de novo, será preciso conectar outra vez. As planilhas já baixadas continuam na pasta.')) return
-  await api('/api/disconnect', { forget: true }); tick()
+function drawPeople() {
+  const q = peopleQuery.trim().toLowerCase(); const qd = q.replace(/\D/g, '')
+  const items = view().unicos.filter((r) => !q || (r[1] || '').toLowerCase().includes(q) || (qd && r[0].includes(qd)))
+  $('p-list').innerHTML = items.length ? '' : '<div class="empty">Ninguém encontrado.</div>'
+  items.slice(0, 1000).forEach((r) => {
+    const row = h(`<label class="check-row"><input type="checkbox" ${excluded.has(r[0]) ? '' : 'checked'}><span class="t">${esc(r[1] || 'Sem nome')}<small>${fmtPhone(r[0])}</small></span><span class="badge">${plural(r[2], 'grupo', 'grupos')}</span></label>`)
+    row.querySelector('input').onchange = (e) => { e.target.checked ? excluded.delete(r[0]) : excluded.add(r[0]); createBar() }
+    $('p-list').append(row)
+  })
 }
-$('search').oninput = renderTable
-$('people-search').oninput = renderPeople
-$('group-name').oninput = hidePreview
-$('btn-people-all').onclick = () => { excluded.clear(); renderPeople(); hidePreview() }
-$('btn-people-none').onclick = () => { view().unicos.forEach((r) => excluded.add(r[0])); renderPeople(); hidePreview() }
-$('btn-preview').onclick = async () => {
-  hidePreview()
-  const r = await api('/api/group/preview', { name: $('group-name').value, numbers: chosenNumbers() })
-  if (r.error) { $('group-error').textContent = r.error; $('group-error').classList.remove('hidden'); return }
-  previewId = r.previewId
-  $('preview-text').textContent = `Vamos criar o grupo "${r.name}" com ${r.total} pessoa${r.total === 1 ? '' : 's'}. ` +
-    `Vamos adicionar ${r.batchSize} de cada vez, em ${r.batches} etapa${r.batches === 1 ? '' : 's'}, com pausas entre elas. ` +
-    `Leva cerca de ${r.estimatedMinutes} minuto${r.estimatedMinutes === 1 ? '' : 's'}. Nada foi criado ainda.`
-  $('preview-warning').classList.toggle('hidden', !r.warning); $('preview-warning').textContent = r.warning || ''
-  $('preview-invalid').classList.toggle('hidden', !r.invalid.length)
-  $('preview-invalid-list').innerHTML = ''
-  r.invalid.forEach((i) => { const li = document.createElement('li'); li.textContent = `${fmtPhone(i.number) || i.number}: ${i.reason}`; $('preview-invalid-list').appendChild(li) })
-  $('btn-create-yes').disabled = !isReady; $('btn-create-yes').style.opacity = isReady ? 1 : .5
-  $('preview-box').classList.remove('hidden')
-  $('preview-box').scrollIntoView({ behavior: 'smooth', block: 'center' })
+function createBar() {
+  const n = chosen().length
+  setBar(`<button class="btn btn-ghost" id="b-back">← Planilha</button><div class="summary">${plural(n, 'pessoa escolhida', 'pessoas escolhidas')}<small>Entram 10 por vez, com pausas</small></div>
+    <button class="btn btn-primary" id="b-check" ${n && S.phase === 'ready' ? '' : 'disabled'}>Conferir e criar</button>`)
+  $('b-back').onclick = () => go(3)
+  $('b-check').onclick = checkAndCreate
 }
-$('btn-create-no').onclick = hidePreview
-$('btn-create-yes').onclick = async () => {
-  if (!previewId) return
-  if (!confirm('Tem certeza?\n\nDepois de criado, o grupo aparece no WhatsApp de todas essas pessoas.')) return
-  const r = await api('/api/group/create', { previewId, confirm: true })
-  hidePreview()
-  if (r.error) { $('group-error').textContent = r.error; $('group-error').classList.remove('hidden'); return }
-  window.scrollTo({ top: 0, behavior: 'smooth' }); tick()
+async function checkAndCreate() {
+  $('c-err').classList.add('hidden')
+  const r = await api('/api/group/preview', { name: groupName, numbers: chosen().map((x) => x[0]) })
+  if (r.error) { $('c-err').textContent = r.error; $('c-err').classList.remove('hidden'); $('c-err').scrollIntoView({ block: 'center', behavior: 'smooth' }); return }
+  const extra = (r.warning ? `<div class="note warn">${esc(r.warning)}</div>` : '') +
+    (r.invalid.length ? `<p><b>Ficarão de fora:</b> ${r.invalid.map((i) => esc(`${fmtPhone(i.number) || i.number} (${i.reason})`)).join(', ')}</p>` : '')
+  const ok = await modal({
+    title: `Criar "${r.name}"?`,
+    text: `<p>${plural(r.total, 'pessoa vai', 'pessoas vão')} entrar, ${r.batchSize} de cada vez, em ${plural(r.batches, 'etapa', 'etapas')} (cerca de ${plural(r.estimatedMinutes, 'minuto', 'minutos')}).</p><p>Depois de criado, o grupo aparece no WhatsApp de todas essas pessoas.</p>${extra}`,
+    ok: 'Sim, criar o grupo', cancel: 'Voltar'
+  })
+  if (!ok) return
+  const c = await api('/api/group/create', { previewId: r.previewId, confirm: true })
+  if (c.error) { $('c-err').textContent = c.error; $('c-err').classList.remove('hidden'); return }
+  createView = 'done'; tick()
 }
-$('btn-copy-invite').onclick = async () => {
-  try { await navigator.clipboard.writeText(lastCreation.inviteLink); $('btn-copy-invite').textContent = 'Link copiado!' }
-  catch { $('btn-copy-invite').textContent = 'Selecione o link e copie' }
-  setTimeout(() => { $('btn-copy-invite').textContent = 'Copiar link' }, 3000)
+function renderCreation() {
+  const c = creation
+  setPanel(`<p class="kicker">${c.groupId ? 'Grupo criado' : 'Não foi possível criar'}</p>
+    <h1>${c.groupId ? `"${esc(c.name)}" está pronto` : `O grupo "${esc(c.name)}" não foi criado`}</h1>
+    <p class="lead">${plural(c.added.length, 'pessoa entrou', 'pessoas entraram')}${c.failed.length ? ` · ${plural(c.failed.length, 'não entrou', 'não entraram')}` : ''} · ${new Date(c.finishedAt).toLocaleString('pt-BR')}</p>
+    ${c.stoppedEarly ? `<div class="note warn"><b>Paramos por segurança:</b> ${esc(c.stopReason)} Recomendamos esperar até amanhã antes de tentar de novo.</div>` : ''}
+    ${c.inviteLink ? `<h2>Link de convite</h2><div class="invite"><code>${esc(c.inviteLink)}</code><button class="btn btn-ghost btn-sm" id="b-copy">Copiar link</button></div>` : ''}
+    ${c.failed.length ? `<h2>Não entraram (${c.failed.length})</h2>
+      ${c.inviteLink ? '<p class="muted">O botão abre o <b>seu</b> WhatsApp com o convite pronto. Você confere e aperta enviar.</p>' : ''}
+      <ul class="people">${c.failed.map((f) => `<li><span class="who">${esc(f.name || 'Sem nome')} · ${fmtPhone(f.number)}<small>${esc(f.reason)}</small></span>
+        ${f.code !== '404' && c.inviteLink ? `<a class="btn btn-ghost btn-sm" target="_blank" rel="noopener" href="https://wa.me/${f.number}?text=${encodeURIComponent(`Oi! Criei o grupo "${c.name}" no WhatsApp e quero te convidar. Para entrar, é só tocar no link: ${c.inviteLink}`)}">Mandar convite</a>` : ''}</li>`).join('')}</ul>` : ''}
+    <details><summary>Quem entrou (${c.added.length})</summary><div class="inner"><ul class="people">${c.added.map((p) => `<li><span class="who">${esc(p.name || 'Sem nome')} · ${fmtPhone(p.number)}</span></li>`).join('') || '<li>Ninguém.</li>'}</ul></div></details>`)
+  if (c.inviteLink) $('b-copy').onclick = async () => {
+    try { await navigator.clipboard.writeText(c.inviteLink); $('b-copy').textContent = 'Copiado!' } catch { $('b-copy').textContent = 'Selecione e copie' }
+    setTimeout(() => { if ($('b-copy')) $('b-copy').textContent = 'Copiar link' }, 2500)
+  }
+  setBar(`<a class="btn btn-ghost" href="/api/download?f=log_criacao.csv">Baixar registro</a><span class="spacer"></span><button class="btn btn-primary" id="b-new">Criar outro grupo</button>`)
+  $('b-new').onclick = () => { createView = 'people'; groupName = ''; rerender() }
 }
-$('group-search').oninput = renderGroups
-$('btn-all').onclick = () => { result.porGrupo.forEach((g) => selected.add(g.id)); renderGroups(); renderSelection() }
-$('btn-none').onclick = () => { selected.clear(); renderGroups(); renderSelection() }
-$('btn-download-sel').onclick = async () => {
-  if (!selected.size) return
-  const r = await api('/api/selection', { groupIds: [...selected] })
-  if (r.error) { $('sel-error').textContent = r.error; $('sel-error').classList.remove('hidden'); return }
-  window.location.href = '/api/download?f=' + encodeURIComponent(r.file)
+
+// ---------- navegação e menu ----------
+$('stepper').onclick = (e) => { const b = e.target.closest('button[data-step]'); if (b && !b.disabled) go(Number(b.dataset.step)) }
+$('chip').onclick = (e) => { if (!connected() && !S.hasSession) return; e.stopPropagation(); $('menu').classList.toggle('hidden') }
+document.addEventListener('click', () => $('menu').classList.add('hidden'))
+$('m-disconnect').onclick = async () => { await api('/api/disconnect', { forget: false }); connectMode = null; tick() }
+$('m-forget').onclick = async () => {
+  const ok = await modal({ title: 'Sair e esquecer este WhatsApp?', text: '<p>Este computador será removido dos aparelhos conectados. Para usar de novo, será preciso conectar outra vez. As planilhas já geradas continuam na pasta.</p>', ok: 'Sair e esquecer', danger: true })
+  if (ok) { await api('/api/disconnect', { forget: true }); connectMode = null; tick() }
 }
-document.querySelectorAll('.tab').forEach((b) => b.onclick = () => {
-  tab = b.dataset.tab
-  document.querySelectorAll('.tab').forEach((x) => x.setAttribute('aria-selected', x === b))
-  renderTable()
-})
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { $('modal').classList.add('hidden'); $('menu').classList.add('hidden') } })
 
 tick()
 setInterval(tick, 1500)

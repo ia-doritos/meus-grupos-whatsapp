@@ -5,11 +5,12 @@ Roda **no seu computador**, com uma tela simples no navegador. Ler os grupos é 
 
 ## ⬇️ Baixar
 
-**[Baixar o instalador para Windows (versão mais recente, 1.0.1, 29 MB)](https://github.com/ia-doritos/meus-grupos-whatsapp/raw/main/download/MeusGrupos-Instalador.exe)**
+**[Baixar o instalador para Windows (versão mais recente, 1.0.2, 29 MB)](https://github.com/ia-doritos/meus-grupos-whatsapp/raw/main/download/MeusGrupos-Instalador.exe)**
 
-SHA-256 (1.0.1): `b3da0937b0c7f6e6e4c28d18ed04023e13593ff78237cdc09ca730689372f10b`
+SHA-256 (1.0.2): `050b5e1fd8145e4c78cc9158cd4a21f0f516c2a7a375bff07fe18c8851ab6b7f`
 
-Novidades da 1.0.1: escolher grupos para a planilha e criar um grupo novo com as pessoas escolhidas.
+Novidades da 1.0.2: tela nova, em passo a passo (conectar → ler → escolher grupos → planilha → criar grupo).
+Na 1.0.1: escolher grupos para a planilha e criar um grupo novo.
 Para atualizar, basta instalar por cima: a conexão do WhatsApp e as planilhas são mantidas.
 
 ## Jeito mais fácil: instalador (Windows)
