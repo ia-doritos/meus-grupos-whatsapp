@@ -4,7 +4,7 @@
 // Gera em output/:
 //   grupos/<nome-do-grupo>.csv  -> grupo, numero, nome, admin
 //   resumo_grupos.csv           -> grupo, id, total_participantes, tipo
-//   contatos_unicos.csv         -> numero, nome, quantidade_de_grupos, lista_de_grupos
+//   contatos_unicos.csv         -> numero, nome, quantidade_de_grupos, lista_de_grupos (separados por " ; ")
 //   sem_numero.csv              -> lid, grupo, nome, admin (participantes sem número resolvível)
 import fs from 'node:fs'
 import path from 'node:path'
@@ -140,7 +140,7 @@ async function main() {
 
   const unicosRows = [...unicos.entries()]
     .sort((a, b) => b[1].grupos.size - a[1].grupos.size || a[0].localeCompare(b[0]))
-    .map(([numero, u]) => [numero, u.nome, u.grupos.size, [...u.grupos].join(' | ')])
+    .map(([numero, u]) => [numero, u.nome, u.grupos.size, [...u.grupos].join(' ; ')])
   writeCsv(path.join(OUTPUT_DIR, 'contatos_unicos.csv'),
     ['numero', 'nome', 'quantidade_de_grupos', 'lista_de_grupos'], unicosRows)
 
