@@ -2,3 +2,4 @@ node_modules/
 # Dados sensíveis: sessão do WhatsApp e números de terceiros
 auth/
 output/
+dist/

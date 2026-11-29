@@ -3,6 +3,19 @@
 Lê os participantes dos seus grupos do WhatsApp e gera uma planilha organizada, sem duplicados.
 Roda **no seu computador**, com uma tela simples no navegador. **Somente leitura**: não envia mensagens e não altera nenhum grupo.
 
+## Jeito mais fácil: instalador (Windows)
+
+1. Dê dois cliques em **MeusGrupos-Instalador-1.0.0.exe**.
+2. Se aparecer "O Windows protegeu o computador", clique em **Mais informações** e depois em **Executar assim mesmo**. O aviso aparece porque o instalador não tem assinatura digital paga; o programa é o mesmo deste projeto.
+3. Avance até o fim. Não precisa de senha de administrador nem de Node.js: o instalador já traz tudo.
+4. Abra pelo atalho **Meus Grupos** na Área de Trabalho. Uma janela preta aparece (deixe-a aberta) e a tela abre no navegador.
+
+O programa fica em `%LOCALAPPDATA%\MeusGrupos`, fora do OneDrive. As planilhas ficam em `app\output` (há um atalho "Pasta das planilhas" no menu Iniciar). Para remover: menu Iniciar → Meus Grupos → Desinstalar.
+
+Para gerar o instalador de novo (para quem mantém o projeto): veja `installer/MeusGrupos.nsi`.
+
+Os passos abaixo são para quem prefere rodar pelo código, sem o instalador.
+
 ## 1. Antes de começar (verificação)
 
 Abra o terminal (no Windows: menu Iniciar → "PowerShell") e digite:
