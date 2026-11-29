@@ -10,7 +10,7 @@ import { randomUUID } from 'node:crypto'
 import { connect, closeQuietly, hasSession, sleep, AUTH_DIR, OUTPUT_DIR } from './connection.js'
 import { createContactsStore } from './contacts-store.js'
 import { runExtraction, writeOutputs, writeSelection, readLastResult, normalizeNumber } from './extract.js'
-import { buildPlan, buildIndividualPlan, createGroup, sendIndividual, readLastCreation } from './group.js'
+import { buildPlan, buildIndividualPlan, createGroup, sendIndividual, readLastCreation, listAdminTargets } from './group.js'
 import { listTemplates, saveTemplate, deleteTemplate } from './templates.js'
 
 const require = createRequire(import.meta.url)
@@ -80,7 +80,7 @@ async function startConnect(phone) {
 const previews = new Map() // previewId -> { plan, at }
 const PREVIEW_TTL_MS = 15 * 60 * 1000
 
-function makePreview({ kind = 'group', name, numbers, message = '' }) {
+function makePreview({ kind = 'group', name, numbers, message = '', existingId = null }) {
   const last = readLastResult()
   const names = Object.fromEntries((last?.unicos || []).map((r) => [r[0], r[1]]))
   const me = state.me?.number || last?.me || ''
@@ -89,11 +89,11 @@ function makePreview({ kind = 'group', name, numbers, message = '' }) {
     ? buildIndividualPlan({ numbers, me, names, message })
     : buildPlan({ name, numbers, me, names })
   const previewId = randomUUID()
-  previews.set(previewId, { plan, kind, message, at: Date.now() })
+  previews.set(previewId, { plan, kind, message, existingId: kind === 'individual' ? null : existingId, at: Date.now() })
   return {
     previewId, kind, name: plan.name, total: plan.valid.length, batches: plan.batches.length,
     batchSize: plan.batchSize, estimatedMinutes: plan.estimatedMinutes, invalid: plan.invalid, warning: plan.warning,
-    hasMessage: !!String(message).trim(), sample: plan.sample || null
+    hasMessage: !!String(message).trim(), sample: plan.sample || null, existing: !!existingId
   }
 }
 
@@ -105,7 +105,7 @@ async function startCreate(previewId) {
   const onProgress = (x) => { state.progress = x }
   try {
     if (p.kind === 'individual') await sendIndividual({ sock, plan: p.plan, message: p.message, onProgress })
-    else await createGroup({ sock, plan: p.plan, kind: p.kind, message: p.message, onProgress })
+    else await createGroup({ sock, plan: p.plan, kind: p.kind, message: p.message, existingId: p.existingId, onProgress })
     state.phase = 'ready'
     state.progress = null
   } catch (err) {
@@ -222,6 +222,10 @@ const server = http.createServer(async (req, res) => {
       if (state.phase !== 'ready' || !sock) return json(res, 400, { error: 'Conecte seu WhatsApp antes de criar o grupo.' })
       startCreate(previewId)
       return json(res, 200, { ok: true })
+    }
+    if (req.method === 'GET' && url.pathname === '/api/targets') {
+      if (state.phase !== 'ready' || !sock) return json(res, 400, { error: 'Conecte seu WhatsApp primeiro.' })
+      try { return json(res, 200, await listAdminTargets(sock)) } catch (err) { return json(res, 500, { error: err.message }) }
     }
     if (req.method === 'GET' && url.pathname === '/api/templates') {
       return json(res, 200, listTemplates())

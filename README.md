@@ -5,10 +5,11 @@ Roda **no seu computador**, com uma tela simples no navegador. Ler os grupos é 
 
 ## ⬇️ Baixar
 
-**[Baixar o instalador para Windows (versão mais recente, 1.1.1, 29 MB)](https://github.com/ia-doritos/meus-grupos-whatsapp/raw/main/download/MeusGrupos-Instalador.exe)**
+**[Baixar o instalador para Windows (versão mais recente, 1.2.0, 29 MB)](https://github.com/ia-doritos/meus-grupos-whatsapp/raw/main/download/MeusGrupos-Instalador.exe)**
 
-SHA-256 (1.1.1): `b696c453620c06cd1f258539cc524b6295828060873014e35da303ce54cacc40`
+SHA-256 (1.2.0): `cd853a0f74cabf2cf12c78a386089ae68c809f43de83dada6f31bfb8c808106b`
 
+Novidade da 1.2.0: **usar uma comunidade ou grupo que já existe** (crie e configure pelo celular; o programa só adiciona as pessoas e posta a mensagem). Recomendado para comunidades: a criação automática de comunidade pode ser recusada pelo WhatsApp.
 Correção da 1.1.1: criação de comunidade quando o WhatsApp demora a confirmar.
 Novidades da 1.1.0: criar **comunidade** (números dos membros escondidos), **mensagem individual**, enviar mensagem depois de criar, e **modelos de mensagem**.
 Na 1.0.2: tela nova, em passo a passo (conectar → ler → escolher grupos → planilha → criar grupo).

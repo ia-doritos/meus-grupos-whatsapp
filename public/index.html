@@ -113,6 +113,9 @@
   details > summary::after { content: "▾"; color: var(--muted); }
   details[open] > summary::after { content: "▴"; }
   details .inner { padding: 0 20px 20px; }
+  .seg { display: inline-flex; background: var(--soft); padding: 5px; border-radius: 12px; gap: 4px; margin-top: 14px; }
+  .seg button { border: 0; background: none; padding: 10px 16px; border-radius: 9px; font-size: 16px; font-weight: 650; color: var(--muted); cursor: pointer; }
+  .seg button[aria-pressed=true] { background: #fff; color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
   .tabs { display: flex; gap: 6px; background: var(--soft); padding: 5px; border-radius: 12px; margin: 4px 0 12px; flex-wrap: wrap; }
   .tab { border: 0; background: none; padding: 9px 14px; border-radius: 9px; font-size: 16px; font-weight: 600; color: var(--muted); cursor: pointer; }
   .tab[aria-selected=true] { background: #fff; color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
@@ -231,7 +234,7 @@ let selected = new Set()
 let excluded = new Set()
 let groupQuery = '', peopleQuery = '', tableQuery = '', tab = 'unicos'
 let groupName = '', createView = 'people'
-let kind = 'community', templates = [], tplId = '', msgText = '', editing = null, prevStep = 0
+let useExisting = true, targets = null, targetId = '', targetsErr = '', kind = 'community', templates = [], tplId = '', msgText = '', editing = null, prevStep = 0
 let lastKey = ''
 
 const connected = () => ['syncing', 'ready', 'extracting', 'creating'].includes(S.phase)
@@ -285,7 +288,7 @@ function render() {
   const maxStep = result ? 4 : (S.phase === 'ready' ? 1 : 0)
   $('stepper').innerHTML = STEPS.map((t, i) => `<li><button data-step="${i}" ${i > maxStep || busy() ? 'disabled' : ''} class="${i < step ? 'done' : i === step ? 'current' : ''}" ${i === step ? 'aria-current="step"' : ''}>
       <div class="bar"></div><span class="lbl">${i + 1}. ${t}</span></button></li>`).join('')
-  const key = JSON.stringify([kind, editing && editing.id, templates.length, step, S.phase, connectMode, S.qrSvg?.length, S.pairingCode, S.contactsCached, S.progress, S.error, resultAt, creationAt, createView, S.hasSession, on])
+  const key = JSON.stringify([useExisting, targets && targets.length, targetsErr, kind, editing && editing.id, templates.length, step, S.phase, connectMode, S.qrSvg?.length, S.pairingCode, S.contactsCached, S.progress, S.error, resultAt, creationAt, createView, S.hasSession, on])
   if (key === lastKey) return
   lastKey = key
   ;[renderConnect, renderRead, renderGroups, renderSheet, renderCreate, renderModels][step]()
@@ -489,8 +492,16 @@ function renderCreate() {
     <div class="kinds" role="group" aria-label="Forma de envio">${Object.entries(KINDS).map(([k, v]) =>
       `<button class="kind" data-kind="${k}" aria-pressed="${kind === k}"><b>${v.t}</b><span>${v.d}</span>${v.tag ? `<em class="tag ${v.risk ? 'risk' : ''}">${v.tag}</em>` : ''}</button>`).join('')}</div>
     ${kind === 'community' ? '<div class="note info small">As pessoas entram no <b>grupo de avisos</b> da comunidade, onde o WhatsApp esconde o número dos membros. Elas ainda veem quantos membros existem. Faça um teste com 2 ou 3 pessoas antes da lista toda.</div>' : ''}
-    ${ind ? '' : `<label class="field" for="g-name">Nome ${kind === 'community' ? 'da comunidade' : 'do grupo'}</label>
-    <input type="text" id="g-name" maxlength="100" placeholder="Ex.: Pesquisa de clima 2026" value="${esc(groupName)}">`}
+    ${ind ? '' : `<div class="seg" role="group"><button data-ex="1" aria-pressed="${useExisting}">Usar ${kind === 'community' ? 'uma' : 'um'} que já existe</button><button data-ex="0" aria-pressed="${!useExisting}">Criar ${kind === 'community' ? 'nova' : 'novo'}</button></div>
+    ${useExisting ? `<label class="field" for="target">${kind === 'community' ? 'Comunidade' : 'Grupo'} (você precisa ser administrador)</label>
+      <div class="row"><div style="flex:1;min-width:240px"><select id="target"><option value="">${targets === null ? (connected() ? 'Carregando...' : 'Conecte o WhatsApp para ver a lista') : 'Escolha'}</option>
+        ${(targets || []).filter((t) => t.kind === kind).map((t) => `<option value="${esc(t.id)}" ${t.id === targetId ? 'selected' : ''}>${esc(t.name)} · ${plural(t.size, 'membro', 'membros')}</option>`).join('')}</select></div>
+        <button class="btn-link" id="b-reload">Atualizar lista</button></div>
+      ${targetsErr ? `<div class="note error">${esc(targetsErr)}</div>` : ''}
+      ${targets && !targets.some((t) => t.kind === kind) ? `<div class="note info small">Nenhum${kind === 'community' ? 'a comunidade' : ' grupo'} em que você é administrador. Crie pelo celular e clique em "Atualizar lista".</div>` : ''}
+      <p class="muted small">Dica: crie e configure ${kind === 'community' ? 'a comunidade' : 'o grupo'} pelo celular (nome, foto, quem pode postar). O programa só adiciona as pessoas e posta a mensagem.</p>`
+    : `<label class="field" for="g-name">Nome ${kind === 'community' ? 'da comunidade' : 'do grupo'}</label>
+    <input type="text" id="g-name" maxlength="100" placeholder="Ex.: Pesquisa de clima 2026" value="${esc(groupName)}">`}`}
     <h2>Mensagem ${ind ? '' : '<span class="muted small">(opcional)</span>'}</h2>
     <div class="row" style="align-items:flex-end">
       <div style="flex:1;min-width:240px"><select id="tpl" aria-label="Modelo">
@@ -509,7 +520,13 @@ function renderCreate() {
     <div class="note error hidden" id="c-err"></div>
     ${creation ? '<button class="btn-link" id="b-last">Ver o resultado da última execução</button>' : ''}`)
   document.querySelectorAll('.kind').forEach((b) => b.onclick = () => { kind = b.dataset.kind; rerender() })
-  if (!ind) $('g-name').oninput = (e) => { groupName = e.target.value }
+  if (!ind && !useExisting) $('g-name').oninput = (e) => { groupName = e.target.value }
+  document.querySelectorAll('.seg button').forEach((b) => b.onclick = () => { useExisting = b.dataset.ex === '1'; rerender() })
+  if (!ind && useExisting) {
+    $('target').onchange = (e) => { targetId = e.target.value; createBar() }
+    $('b-reload').onclick = () => { targets = null; loadTargets() }
+    if (targets === null && connected()) loadTargets()
+  }
   $('tpl').onchange = (e) => { tplId = e.target.value; msgText = tplText(); $('msg').value = msgText; createBar() }
   $('msg').oninput = (e) => { msgText = e.target.value; createBar() }
   $('b-models').onclick = () => { prevStep = 4; editing = null; go(5) }
@@ -519,6 +536,13 @@ function renderCreate() {
   if (creation) $('b-last').onclick = () => { createView = 'done'; rerender() }
   drawPeople(); createBar()
 }
+async function loadTargets() {
+  targetsErr = ''
+  const r = await api('/api/targets')
+  if (r.error) { targets = []; targetsErr = r.error } else targets = r
+  if (step === 4) rerender()
+}
+const targetName = () => ((targets || []).find((t) => t.id === targetId) || {}).name || ''
 function drawPeople() {
   const q = peopleQuery.trim().toLowerCase(); const qd = q.replace(/\D/g, '')
   const items = view().unicos.filter((r) => !q || (r[1] || '').toLowerCase().includes(q) || (qd && r[0].includes(qd)))
@@ -532,7 +556,7 @@ function drawPeople() {
 function createBar() {
   const n = chosen().length
   const ind = kind === 'individual'
-  const ok = n && S.phase === 'ready' && (!ind || msgText.trim())
+  const ok = n && S.phase === 'ready' && (!ind || msgText.trim()) && (ind || !useExisting || targetId)
   setBar(`<button class="btn btn-ghost" id="b-back">← Planilha</button><div class="summary">${plural(n, 'pessoa escolhida', 'pessoas escolhidas')}<small>${KINDS[kind].t}${msgText.trim() ? ' · com mensagem' : ''}</small></div>
     <button class="btn btn-primary" id="b-check" ${ok ? '' : 'disabled'}>Conferir</button>`)
   $('b-back').onclick = () => go(3)
@@ -540,7 +564,8 @@ function createBar() {
 }
 async function checkAndCreate() {
   $('c-err').classList.add('hidden')
-  const r = await api('/api/group/preview', { kind, name: groupName, numbers: chosen().map((x) => x[0]), message: msgText })
+  const ex = kind !== 'individual' && useExisting
+  const r = await api('/api/group/preview', { kind, name: ex ? targetName() : groupName, existingId: ex ? targetId : null, numbers: chosen().map((x) => x[0]), message: msgText })
   if (r.error) { $('c-err').textContent = r.error; $('c-err').classList.remove('hidden'); $('c-err').scrollIntoView({ block: 'center', behavior: 'smooth' }); return }
   const ind = kind === 'individual'
   const extra = (r.warning ? `<div class="note warn">${esc(r.warning)}</div>` : '') +
@@ -548,8 +573,8 @@ async function checkAndCreate() {
   const preview = msgText.trim() ? `<p><b>Mensagem${ind ? ' (exemplo para a 1ª pessoa)' : ''}:</b></p><div class="chat"><div class="bubble">${esc(ind ? r.sample : msgText.replace(/\{nome_do_grupo\}/g, r.name).replace(/\{data\}/g, new Date().toLocaleDateString('pt-BR')))}</div></div>` : ''
   const text = ind
     ? `<p>${plural(r.total, 'pessoa vai', 'pessoas vão')} receber a mensagem <b>no privado</b>, uma por vez (cerca de ${plural(r.estimatedMinutes, 'minuto', 'minutos')}).</p>${preview}${extra}`
-    : `<p>${plural(r.total, 'pessoa vai', 'pessoas vão')} entrar ${kind === 'community' ? 'na comunidade' : 'no grupo'}, ${r.batchSize} de cada vez, em ${plural(r.batches, 'etapa', 'etapas')} (cerca de ${plural(r.estimatedMinutes, 'minuto', 'minutos')}).</p>${preview}${extra}`
-  const ok = await modal({ title: ind ? 'Enviar mensagens individuais?' : `Criar ${kind === 'community' ? 'a comunidade' : 'o grupo'} "${r.name}"?`, text, ok: ind ? 'Sim, enviar' : 'Sim, criar', cancel: 'Voltar' })
+    : `<p>${plural(r.total, 'pessoa vai', 'pessoas vão')} ser adicionada${r.total === 1 ? '' : 's'} ${kind === 'community' ? 'à comunidade' : 'ao grupo'} <b>${esc(r.name)}</b>${r.existing ? ' (que já existe)' : ''}, ${r.batchSize} de cada vez, em ${plural(r.batches, 'etapa', 'etapas')} (cerca de ${plural(r.estimatedMinutes, 'minuto', 'minutos')}).</p>${preview}${extra}`
+  const ok = await modal({ title: ind ? 'Enviar mensagens individuais?' : r.existing ? `Adicionar pessoas em "${r.name}"?` : `Criar ${kind === 'community' ? 'a comunidade' : 'o grupo'} "${r.name}"?`, text, ok: ind ? 'Sim, enviar' : r.existing ? 'Sim, adicionar' : 'Sim, criar', cancel: 'Voltar' })
   if (!ok) return
   const c = await api('/api/group/create', { previewId: r.previewId, confirm: true })
   if (c.error) { $('c-err').textContent = c.error; $('c-err').classList.remove('hidden'); return }
@@ -560,8 +585,8 @@ function renderCreation() {
   const ind = c.kind === 'individual'
   const what = c.kind === 'community' ? 'Comunidade' : 'Grupo'
   const m = c.message || {}
-  setPanel(`<p class="kicker">${ind ? 'Envio individual' : c.groupId ? `${what} criad${c.kind === 'community' ? 'a' : 'o'}` : 'Não foi possível criar'}</p>
-    <h1>${ind ? `${plural(c.added.length, 'mensagem enviada', 'mensagens enviadas')}` : c.groupId ? `"${esc(c.name)}" está pront${c.kind === 'community' ? 'a' : 'o'}` : `"${esc(c.name)}" não foi criad${c.kind === 'community' ? 'a' : 'o'}`}</h1>
+  setPanel(`<p class="kicker">${ind ? 'Envio individual' : c.existing ? `Pessoas adicionadas ${c.kind === 'community' ? 'à comunidade' : 'ao grupo'}` : c.groupId ? `${what} criad${c.kind === 'community' ? 'a' : 'o'}` : 'Não foi possível criar'}</p>
+    <h1>${ind ? `${plural(c.added.length, 'mensagem enviada', 'mensagens enviadas')}` : c.existing ? `"${esc(c.name)}"` : c.groupId ? `"${esc(c.name)}" está pront${c.kind === 'community' ? 'a' : 'o'}` : `"${esc(c.name)}" não foi criad${c.kind === 'community' ? 'a' : 'o'}`}</h1>
     <p class="lead">${ind ? '' : `${plural(c.added.length, 'pessoa entrou', 'pessoas entraram')} · `}${c.failed.length ? `${plural(c.failed.length, 'falha', 'falhas')} · ` : ''}${new Date(c.finishedAt).toLocaleString('pt-BR')}</p>
     ${c.stoppedEarly ? `<div class="note warn"><b>Paramos por segurança:</b> ${esc(c.stopReason)} ${/bloqueio|limite|seguidos/.test(c.stopReason || '') ? 'Recomendamos esperar até amanhã antes de tentar de novo.' : ''}</div>` : ''}
     ${!ind && m.requested ? (m.sent ? '<div class="note info">✓ Mensagem postada' + (c.kind === 'community' ? ' no grupo de avisos.' : ' no grupo.') + '</div>' : `<div class="note warn">Mensagem não enviada: ${esc(m.error || '')}</div>`) : ''}

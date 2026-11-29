@@ -111,13 +111,17 @@ export function renderMessage(text, { nome = '', grupo = '' } = {}) {
  *   e só administradores postam). A mensagem vai para o grupo de avisos.
  * @returns {Promise<object>} { kind, groupId, name, inviteLink, added, failed, message, stoppedEarly, stopReason, finishedAt }
  */
-export async function createGroup({ sock, plan, kind = 'group', message = '', onProgress = () => {}, delayMin = DELAY_MIN_MS, delayMax = DELAY_MAX_MS }) {
+export async function createGroup({ sock, plan, kind = 'group', message = '', existingId = null, onProgress = () => {}, delayMin = DELAY_MIN_MS, delayMax = DELAY_MAX_MS }) {
   const isCommunity = kind === 'community'
   const label = isCommunity ? 'a comunidade' : 'o grupo'
   const added = []
   const failed = []
-  let groupId = null   // grupo ou comunidade (pai)
+  let groupId = existingId || null // grupo ou comunidade (pai); se já existe, só adicionamos pessoas
   let postTo = null    // onde a mensagem é postada (grupo, ou grupo de avisos da comunidade)
+  if (existingId) {
+    onProgress({ step: 'Preparando...', current: 0, total: plan.valid.length })
+    postTo = isCommunity ? await findAnnounceGroup(sock, existingId) : existingId
+  }
   let stopReason = null
   let badStreak = 0
   const total = plan.valid.length
@@ -131,7 +135,7 @@ export async function createGroup({ sock, plan, kind = 'group', message = '', on
       await sleep(wait)
     }
     if (sock.isClosed) { stopReason = 'A conexão com o WhatsApp caiu.'; break }
-    progress(bi === 0 ? `Criando ${label}...` : `Adicionando o lote ${bi + 1} de ${plan.batches.length}...`, bi)
+    progress(bi === 0 && !existingId ? `Criando ${label}...` : `Adicionando o lote ${bi + 1} de ${plan.batches.length}...`, bi)
 
     try {
       const jids = await resolveJids(sock, batch)
@@ -210,7 +214,7 @@ export async function createGroup({ sock, plan, kind = 'group', message = '', on
   }
 
   const result = {
-    kind, groupId, name: plan.name, inviteLink, added, failed, message: msg,
+    kind, existing: !!existingId, groupId, name: plan.name, inviteLink, added, failed, message: msg,
     stoppedEarly: !!stopReason, stopReason, finishedAt: new Date().toISOString()
   }
   writeLog(result)
@@ -231,6 +235,23 @@ export async function createGroup({ sock, plan, kind = 'group', message = '', on
   }
 }
 function jids_(p) { return p._jid || `${p.number}@s.whatsapp.net` }
+
+/** Comunidades e grupos em que você é administrador (para adicionar pessoas a um que já existe). */
+export async function listAdminTargets(sock) {
+  const all = Object.values(await sock.groupFetchAllParticipating())
+  const me = normalizeNumber(sock.user?.id)
+  const myLid = String(sock.user?.lid || '').split('@')[0].split(':')[0]
+  const isMe = (p) => [p.id, p.phoneNumber, p.lid].some((j) => j && (normalizeNumber(j) === me || (myLid && String(j).split('@')[0].split(':')[0] === myLid)))
+  const out = []
+  for (const g of all) {
+    if (g.isCommunityAnnounce) continue
+    const mine = (g.participants || []).find(isMe)
+    const admin = mine && (mine.admin === 'admin' || mine.admin === 'superadmin')
+    if (!admin && !(g.isCommunity && (g.owner && normalizeNumber(g.owner) === me))) continue
+    out.push({ id: g.id, name: g.subject || '(sem nome)', kind: g.isCommunity ? 'community' : 'group', size: g.size || (g.participants || []).length })
+  }
+  return out.sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))
+}
 
 /** Procura uma comunidade criada agora há pouco com este nome (até ~15 s de tentativas). */
 async function findCreatedCommunity(sock, name, sinceSec) {
