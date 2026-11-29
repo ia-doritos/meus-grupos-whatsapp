@@ -18,7 +18,7 @@ const QRCode = require('qrcode-terminal/vendor/QRCode')
 const QRErrorCorrectLevel = require('qrcode-terminal/vendor/QRCode/QRErrorCorrectLevel')
 
 const PUBLIC_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'public')
-const DOWNLOADS = ['planilha_unificada.xlsx', 'contatos_unicos.csv', 'resumo_grupos.csv', 'sem_numero.csv', 'log_criacao.csv']
+const DOWNLOADS = ['planilha_unificada.xlsx', 'contatos_unicos.csv', 'resumo_grupos.csv', 'sem_numero.csv', 'log_criacao.csv', 'diagnostico.log']
 // Planilhas geradas por seleção de grupos: planilha_<rótulo>_<data>.xlsx, sempre direto em output/.
 const isSelectionFile = (f) => /^planilha_[A-Za-z0-9_-]+\.xlsx$/.test(f)
 
@@ -189,7 +189,7 @@ const server = http.createServer(async (req, res) => {
       if (!f || !(DOWNLOADS.includes(f) || isSelectionFile(f))) return json(res, 404, { error: 'not found' })
       const p = path.join(OUTPUT_DIR, f)
       if (!fs.existsSync(p)) return json(res, 404, { error: 'not found' })
-      const type = f.endsWith('.xlsx') ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' : 'text/csv; charset=utf-8'
+      const type = f.endsWith('.log') ? 'text/plain; charset=utf-8' : f.endsWith('.xlsx') ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' : 'text/csv; charset=utf-8'
       res.writeHead(200, { 'Content-Type': type, 'Content-Disposition': `attachment; filename="${f}"` })
       return fs.createReadStream(p).pipe(res)
     }

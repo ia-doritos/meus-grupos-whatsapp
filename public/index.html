@@ -600,7 +600,7 @@ function renderCreation() {
     try { await navigator.clipboard.writeText(c.inviteLink); $('b-copy').textContent = 'Copiado!' } catch { $('b-copy').textContent = 'Selecione e copie' }
     setTimeout(() => { if ($('b-copy')) $('b-copy').textContent = 'Copiar link' }, 2500)
   }
-  setBar(`<a class="btn btn-ghost" href="/api/download?f=log_criacao.csv">Baixar registro</a><span class="spacer"></span><button class="btn btn-primary" id="b-new">Fazer outro envio</button>`)
+  setBar(`<a class="btn btn-ghost" href="/api/download?f=log_criacao.csv">Baixar registro</a><a class="btn-link" href="/api/download?f=diagnostico.log">Diagnóstico técnico</a><span class="spacer"></span><button class="btn btn-primary" id="b-new">Fazer outro envio</button>`)
   $('b-new').onclick = () => { createView = 'people'; groupName = ''; rerender() }
 }
 

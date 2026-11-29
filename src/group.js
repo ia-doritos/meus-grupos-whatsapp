@@ -122,10 +122,13 @@ export async function createGroup({ sock, plan, kind = 'group', message = '', ex
   if (existingId) {
     onProgress({ step: 'Preparando...', current: 0, total: plan.valid.length })
     postTo = isCommunity ? await findAnnounceGroup(sock, existingId) : existingId
+    diag(`grupo de avisos: ${postTo || 'NÃO encontrado'}`)
     if (isCommunity && !postTo) stopReason = 'Não encontramos o grupo de avisos desta comunidade. Abra a comunidade no celular e confira se ela tem o grupo "Avisos".'
   }
   let stopReason = null
   let badStreak = 0
+  let communityWay = null
+  diag(`--- ${kind}${existingId ? ' existente' : ' nova'} "${plan.name}" (${plan.valid.length} pessoas) id=${existingId || '-'}`)
   const total = plan.valid.length
   const progress = (step, batchIdx) => onProgress({ step, current: added.length + failed.length, total, batch: batchIdx + 1, batches: plan.batches.length })
   const record = (p, ok, code, reason) => (ok ? added : failed).push({ number: p.number, name: p.name, ...(ok ? {} : { code: String(code), reason }) })
@@ -223,12 +226,35 @@ export async function createGroup({ sock, plan, kind = 'group', message = '', ex
   writeLog(result)
   return result
 
+  // Comunidade: o WhatsApp aceita só um dos caminhos. Testamos na ordem e guardamos o que funcionou.
+  async function addToCommunity(jidList) {
+    const ways = [
+      ['avisos', () => postTo && sock.groupParticipantsUpdate(postTo, jidList, 'add')],
+      ['comunidade', () => sock.communityParticipantsUpdate(groupId, jidList, 'add')],
+      ['comunidade-como-grupo', () => sock.groupParticipantsUpdate(groupId, jidList, 'add')]
+    ]
+    const order = communityWay ? ways.filter((w) => w[0] === communityWay) : ways
+    let lastErr
+    for (const [name, fn] of order) {
+      try {
+        const r = await fn()
+        if (!r) continue
+        diag(`adicionar via ${name}: ok (${r.map((x) => x.status).join(',')})`)
+        communityWay = name
+        return r
+      } catch (err) {
+        lastErr = err
+        diag(`adicionar via ${name}: ERRO ${err.message} ${JSON.stringify(err?.data || err?.output?.payload || '').slice(0, 300)}`)
+        if (isBlockSignal(err) && !/bad-request/i.test(err.message)) throw err
+      }
+    }
+    throw lastErr || new Error('Nenhum caminho de adição funcionou.')
+  }
+
   async function addAndRecord(people) {
-    // Comunidade: as pessoas entram pelo grupo de avisos (o WhatsApp recusa "bad-request" ao adicionar na comunidade pai).
     let res
-    if (isCommunity && postTo) res = await sock.groupParticipantsUpdate(postTo, people.map(jids_), 'add')
-    else if (isCommunity) res = await sock.communityParticipantsUpdate(groupId, people.map(jids_), 'add')
-    else res = await sock.groupParticipantsUpdate(groupId, people.map(jids_), 'add')
+    if (!isCommunity) res = await sock.groupParticipantsUpdate(groupId, people.map(jids_), 'add')
+    else res = await addToCommunity(people.map(jids_))
     let ok = 0
     const byDigits = new Map((res || []).map((r) => [digitsOf(r.jid), String(r.status)]))
     for (const p of people) {
@@ -239,6 +265,15 @@ export async function createGroup({ sock, plan, kind = 'group', message = '', ex
     return ok
   }
 }
+/** Diagnóstico técnico (sem números de telefone) em output/diagnostico.log. */
+function diag(line) {
+  try {
+    const safe = String(line).replace(/\d{8,}(?=@s\.whatsapp\.net|@lid)/g, '***')
+    fs.mkdirSync(OUTPUT_DIR, { recursive: true })
+    fs.appendFileSync(path.join(OUTPUT_DIR, 'diagnostico.log'), `${new Date().toISOString()} ${safe}\n`)
+  } catch {}
+}
+
 /** Garante que o número da conta conectada não seja incluído. */
 function withoutMe(plan, sock) {
   const me = normalizeNumber(sock.user?.id)
@@ -291,6 +326,13 @@ async function findAnnounceGroup(sock, communityId) {
       const all = await sock.groupFetchAllParticipating()
       const g = Object.values(all).find((x) => x.linkedParent === communityId && x.isCommunityAnnounce)
       if (g) return g.id
+    } catch {}
+    try {
+      const linked = await sock.communityFetchLinkedGroups(communityId)
+      for (const lg of linked?.linkedGroups || []) {
+        if (!lg.id) continue
+        try { const m = await sock.groupMetadata(lg.id); if (m.isCommunityAnnounce) return lg.id } catch {}
+      }
     } catch {}
     await sleep(2500)
   }
