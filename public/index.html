@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meus Grupos</title>
+<style>
+  :root {
+    --bg: #f4f6f5; --card: #ffffff; --text: #17201b; --muted: #55625a; --line: #d9e0dc;
+    --green: #128c4a; --green-dark: #0b6b37; --red: #b42318; --yellow-bg: #fff6d6; --blue-bg: #e8f1fb;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 19px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+  header { background: var(--green); color: #fff; padding: 18px 16px; }
+  header .wrap { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  header h1 { margin: 0; font-size: 26px; }
+  .pill { background: rgba(255,255,255,.18); border-radius: 999px; padding: 6px 14px; font-size: 16px; }
+  .wrap { max-width: 980px; margin: 0 auto; }
+  main { padding: 20px 16px 60px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 24px; margin-bottom: 18px; }
+  h2 { margin: 0 0 8px; font-size: 26px; }
+  p { margin: 8px 0; }
+  .muted { color: var(--muted); }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 58px; padding: 0 26px;
+         font-size: 20px; font-weight: 600; border-radius: 12px; border: 2px solid transparent; cursor: pointer; text-decoration: none; }
+  .btn:focus-visible, input:focus-visible { outline: 4px solid #f0b400; outline-offset: 2px; }
+  .btn-main { background: var(--green); color: #fff; }
+  .btn-main:hover { background: var(--green-dark); }
+  .btn-light { background: #fff; color: var(--text); border-color: var(--line); }
+  .btn-light:hover { border-color: var(--green); }
+  .btn-danger { background: #fff; color: var(--red); border-color: #f1c4c0; }
+  .btn-row { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 16px; }
+  .notice { background: var(--blue-bg); border-radius: 12px; padding: 14px 16px; margin-top: 14px; }
+  .warn { background: var(--yellow-bg); }
+  .error { background: #fde8e6; color: #7a1a12; }
+  ol.steps { padding-left: 26px; margin: 12px 0; }
+  ol.steps li { margin: 8px 0; }
+  .connect-grid { display: grid; grid-template-columns: minmax(0, 360px) 1fr; gap: 28px; align-items: start; }
+  .qr { width: 100%; max-width: 360px; aspect-ratio: 1; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: #fff; }
+  .qr svg { width: 100%; height: 100%; display: block; }
+  .code { font: 700 46px/1.2 ui-monospace, Consolas, monospace; letter-spacing: 6px; background: #fff; border: 2px dashed var(--green);
+          border-radius: 12px; padding: 18px; text-align: center; }
+  label { display: block; font-weight: 600; margin: 14px 0 6px; }
+  input[type=tel], input[type=search] { width: 100%; max-width: 420px; font-size: 22px; padding: 14px 16px; border: 2px solid var(--line); border-radius: 12px; }
+  .spinner { width: 46px; height: 46px; border: 6px solid #cfe6d8; border-top-color: var(--green); border-radius: 50%; animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .loading { display: flex; gap: 18px; align-items: center; }
+  .bar { height: 14px; background: #e3e9e5; border-radius: 999px; overflow: hidden; margin-top: 12px; }
+  .bar > div { height: 100%; background: var(--green); width: 0; transition: width .4s; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-top: 12px; }
+  .stat { background: var(--bg); border-radius: 12px; padding: 16px; }
+  .stat b { display: block; font-size: 38px; line-height: 1.1; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 12px; }
+  .tab { min-height: 48px; padding: 0 18px; font-size: 18px; border-radius: 10px; border: 2px solid var(--line); background: #fff; cursor: pointer; }
+  .tab[aria-selected=true] { background: var(--green); border-color: var(--green); color: #fff; }
+  .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; margin-top: 12px; }
+  table { border-collapse: collapse; width: 100%; font-size: 17px; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { background: #eef3f0; position: sticky; top: 0; }
+  tr:last-child td { border-bottom: 0; }
+  .hidden { display: none !important; }
+  footer { margin-top: 28px; }
+  @media (max-width: 720px) { .connect-grid { grid-template-columns: 1fr; } .btn { width: 100%; } h2 { font-size: 23px; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>Meus Grupos do WhatsApp</h1>
+    <span class="pill" id="pill">Carregando...</span>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <!-- Erro -->
+  <section class="card hidden" id="s-error" aria-live="assertive">
+    <h2>Algo deu errado</h2>
+    <p class="notice error" id="error-text"></p>
+    <div class="btn-row"><button class="btn btn-main" id="btn-error-ok">Tentar de novo</button></div>
+  </section>
+
+  <!-- 1. Conectar -->
+  <section class="card hidden" id="s-connect">
+    <h2>1. Conecte seu WhatsApp</h2>
+    <p class="muted">Este programa só <b>lê</b> os participantes dos seus grupos. Ele não envia mensagens e não muda nada no WhatsApp.</p>
+    <div class="btn-row">
+      <button class="btn btn-main" id="btn-qr">Conectar com QR code</button>
+      <button class="btn btn-light" id="btn-show-phone">Prefiro usar um código pelo número</button>
+    </div>
+    <div class="hidden" id="phone-box">
+      <label for="phone">Número do WhatsApp (com DDD)</label>
+      <input type="tel" id="phone" inputmode="numeric" autocomplete="tel" placeholder="Ex.: 11 99999-9999">
+      <p class="muted">O 55 do Brasil é colocado sozinho se você não digitar.</p>
+      <div class="btn-row"><button class="btn btn-main" id="btn-code">Gerar código</button></div>
+    </div>
+  </section>
+
+  <!-- 1b. Aguardando o celular -->
+  <section class="card hidden" id="s-scan">
+    <h2>Use o celular para conectar</h2>
+    <div class="connect-grid">
+      <div>
+        <div class="qr hidden" id="qr" role="img" aria-label="QR code para conectar o WhatsApp"></div>
+        <div class="code hidden" id="code" aria-live="polite"></div>
+        <p class="muted" id="scan-hint"></p>
+      </div>
+      <div>
+        <ol class="steps" id="steps"></ol>
+        <div class="notice warn">Se demorar, o código se renova sozinho. Pode usar sempre o que estiver na tela.</div>
+      </div>
+    </div>
+    <div class="btn-row"><button class="btn btn-light" id="btn-cancel-scan">Cancelar</button></div>
+  </section>
+
+  <!-- 1c. Conectando / lendo contatos -->
+  <section class="card hidden" id="s-wait" aria-live="polite">
+    <div class="loading"><div class="spinner" aria-hidden="true"></div><div>
+      <h2 id="wait-title">Conectando...</h2>
+      <p class="muted" id="wait-text">Aguarde alguns segundos.</p>
+    </div></div>
+  </section>
+
+  <!-- 2. Extrair -->
+  <section class="card hidden" id="s-ready">
+    <h2>2. Ler os participantes dos grupos</h2>
+    <p id="ready-who"></p>
+    <p class="muted">Leva de alguns segundos a poucos minutos, conforme a quantidade de grupos.</p>
+    <div class="btn-row"><button class="btn btn-main" id="btn-extract">Ler meus grupos agora</button></div>
+  </section>
+
+  <!-- 2b. Extraindo -->
+  <section class="card hidden" id="s-extracting" aria-live="polite">
+    <div class="loading"><div class="spinner" aria-hidden="true"></div><div style="flex:1">
+      <h2>Lendo seus grupos...</h2>
+      <p class="muted" id="extract-step">Começando...</p>
+      <div class="bar"><div id="extract-bar"></div></div>
+    </div></div>
+  </section>
+
+  <!-- 3. Resultado -->
+  <section class="card hidden" id="s-result">
+    <h2>3. Sua planilha está pronta</h2>
+    <p class="muted" id="result-when"></p>
+    <div class="stats" id="stats"></div>
+    <div class="notice warn hidden" id="lid-warning"></div>
+    <div class="btn-row">
+      <a class="btn btn-main" href="/api/download?f=planilha_unificada.xlsx">Baixar planilha (Excel)</a>
+      <button class="btn btn-light" id="btn-open-folder">Abrir a pasta dos arquivos</button>
+    </div>
+    <details style="margin-top:14px">
+      <summary style="cursor:pointer;font-weight:600">Outros formatos (CSV para Google Planilhas)</summary>
+      <div class="btn-row">
+        <a class="btn btn-light" href="/api/download?f=contatos_unicos.csv">Contatos únicos (CSV)</a>
+        <a class="btn btn-light" href="/api/download?f=resumo_grupos.csv">Resumo dos grupos (CSV)</a>
+        <a class="btn btn-light" href="/api/download?f=sem_numero.csv">Sem número (CSV)</a>
+      </div>
+      <p class="muted">Para usar no Google Planilhas: abra sheets.new → Arquivo → Importar → Fazer upload → escolha o arquivo → "Inserir nova página".
+        A planilha de cada grupo fica na pasta <b>grupos</b>, dentro da pasta dos arquivos.</p>
+    </details>
+
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" data-tab="unicos" aria-selected="true">Pessoas (únicas)</button>
+      <button class="tab" role="tab" data-tab="grupo" aria-selected="false">Por grupo</button>
+      <button class="tab" role="tab" data-tab="resumo" aria-selected="false">Resumo dos grupos</button>
+      <button class="tab" role="tab" data-tab="sem" aria-selected="false">Sem número</button>
+    </div>
+    <label for="search">Procurar</label>
+    <input type="search" id="search" placeholder="Nome, número ou grupo">
+    <div class="table-wrap"><table id="table"></table></div>
+    <p class="muted" id="table-count"></p>
+
+    <div class="btn-row"><button class="btn btn-light" id="btn-again">Ler os grupos de novo</button></div>
+  </section>
+
+  <footer class="hidden" id="footer">
+    <div class="card">
+      <h2 style="font-size:21px">Conexão</h2>
+      <p class="muted">"Desconectar" fecha a conexão e mantém o WhatsApp salvo neste computador. "Sair e esquecer" remove este computador dos aparelhos conectados do seu WhatsApp.</p>
+      <div class="btn-row">
+        <button class="btn btn-light" id="btn-disconnect">Desconectar</button>
+        <button class="btn btn-danger" id="btn-forget">Sair e esquecer este WhatsApp</button>
+      </div>
+    </div>
+  </footer>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id)
+const SECTIONS = ['s-error', 's-connect', 's-scan', 's-wait', 's-ready', 's-extracting', 's-result']
+let lastExtractedAt = null
+let result = null
+let tab = 'unicos'
+
+async function api(path, body) {
+  const opt = body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
+  const r = await fetch(path, opt)
+  return r.json()
+}
+function show(...ids) { SECTIONS.forEach((s) => $(s).classList.toggle('hidden', !ids.includes(s))) }
+const fmtPhone = (n) => {
+  if (!n) return ''
+  const m = String(n).match(/^55(\d{2})(\d{4,5})(\d{4})$/)
+  return m ? `+55 (${m[1]}) ${m[2]}-${m[3]}` : '+' + n
+}
+
+const STEPS_QR = [
+  'Abra o <b>WhatsApp</b> no celular.',
+  'Toque em <b>Configurações</b> (no iPhone, embaixo à direita; no Android, nos três pontinhos ⋮).',
+  'Toque em <b>Aparelhos conectados</b>.',
+  'Toque em <b>Conectar um aparelho</b>.',
+  'Aponte a câmera do celular para o quadrado ao lado.'
+]
+const STEPS_CODE = [
+  'Abra o <b>WhatsApp</b> no celular.',
+  'Toque em <b>Configurações</b> (no iPhone, embaixo à direita; no Android, nos três pontinhos ⋮).',
+  'Toque em <b>Aparelhos conectados</b> e depois em <b>Conectar um aparelho</b>.',
+  'Na tela da câmera, toque em <b>Conectar com número de telefone</b>.',
+  'Digite o código que aparece aqui.'
+]
+
+async function tick() {
+  let s
+  try { s = await api('/api/state') } catch { $('pill').textContent = 'Programa fechado'; return }
+  const connected = ['syncing', 'ready', 'extracting'].includes(s.phase)
+  $('pill').textContent = connected ? `Conectado: ${fmtPhone(s.me?.number)}` : s.phase === 'waiting_scan' ? 'Aguardando o celular' : 'Desconectado'
+  $('footer').classList.toggle('hidden', !(connected || s.hasSession))
+
+  if (s.phase === 'error') {
+    $('error-text').textContent = s.error
+    show('s-error')
+  } else if (s.phase === 'idle') {
+    $('btn-qr').textContent = s.hasSession ? 'Conectar de novo' : 'Conectar com QR code'
+    $('btn-show-phone').classList.toggle('hidden', s.hasSession)
+    if (s.hasSession) $('phone-box').classList.add('hidden')
+    show('s-connect', ...(result ? ['s-result'] : []))
+  } else if (s.phase === 'connecting') {
+    $('wait-title').textContent = 'Conectando...'
+    $('wait-text').textContent = 'Aguarde alguns segundos.'
+    show('s-wait')
+  } else if (s.phase === 'waiting_scan') {
+    const isCode = !!s.pairingCode
+    $('qr').classList.toggle('hidden', isCode)
+    $('code').classList.toggle('hidden', !isCode)
+    if (isCode) $('code').textContent = s.pairingCode.replace(/^(.{4})(.{4})$/, '$1-$2')
+    else if (s.qrSvg && $('qr').dataset.svg !== s.qrSvg) { $('qr').innerHTML = s.qrSvg; $('qr').dataset.svg = s.qrSvg }
+    $('scan-hint').textContent = isCode ? 'Este é o seu código de conexão.' : ''
+    const steps = isCode ? STEPS_CODE : STEPS_QR
+    const html = steps.map((t) => `<li>${t}</li>`).join('')
+    if ($('steps').innerHTML !== html) $('steps').innerHTML = html
+    show('s-scan')
+  } else if (s.phase === 'syncing') {
+    $('wait-title').textContent = 'Conectado! Lendo seus contatos...'
+    $('wait-text').textContent = `Isso pode levar até 2 minutos na primeira vez. Contatos encontrados: ${s.contactsCached}. Pode deixar esta página aberta.`
+    show('s-wait')
+  } else if (s.phase === 'ready') {
+    $('ready-who').innerHTML = `Conectado como <b>${escapeHtml(s.me?.name || '')}</b> ${fmtPhone(s.me?.number)}.`
+    show('s-ready', ...(result ? ['s-result'] : []))
+  } else if (s.phase === 'extracting') {
+    const p = s.progress || {}
+    $('extract-step').textContent = p.total ? `${p.step} (${p.current} de ${p.total})` : (p.step || '')
+    $('extract-bar').style.width = p.total ? `${Math.round((p.current / p.total) * 100)}%` : '8%'
+    show('s-extracting')
+  }
+  if (s.phase === 'ready' || s.phase === 'idle') await loadResult()
+}
+
+function escapeHtml(t) { const d = document.createElement('div'); d.textContent = t ?? ''; return d.innerHTML }
+
+async function loadResult() {
+  const r = await api('/api/result')
+  if (!r || r.extractedAt === lastExtractedAt) return
+  result = r; lastExtractedAt = r.extractedAt
+  const semNome = r.unicos.filter((x) => !x[1]).length
+  const lids = new Set(r.semNumero.map((x) => x[0])).size
+  $('result-when').textContent = `Lido em ${new Date(r.extractedAt).toLocaleString('pt-BR')}. Seu próprio número não entra na lista de pessoas.`
+  $('stats').innerHTML = [
+    [r.resumo.length, 'grupos'],
+    [r.unicos.length, 'pessoas diferentes'],
+    [semNome, 'sem nome salvo'],
+    [lids, 'sem número visível']
+  ].map(([n, t]) => `<div class="stat"><b>${n}</b>${t}</div>`).join('')
+  $('lid-warning').classList.toggle('hidden', lids === 0)
+  $('lid-warning').textContent = `O WhatsApp escondeu o número de ${lids} pessoa(s). Elas estão na aba "Sem número" da planilha, com o grupo de cada uma.`
+  renderTable()
+  tick()
+}
+
+function renderTable() {
+  if (!result) return
+  const q = $('search').value.trim().toLowerCase()
+  const defs = {
+    unicos: { head: ['Nome', 'Número', 'Qtd. de grupos', 'Grupos'], rows: result.unicos.map((r) => [r[1], fmtPhone(r[0]), r[2], r[3]]) },
+    grupo: { head: ['Grupo', 'Nome', 'Número', 'Admin'], rows: result.porGrupo.flatMap((g) => g.rows.map((r) => [r[0], r[2], fmtPhone(r[1]), r[3]])) },
+    resumo: { head: ['Grupo', 'Participantes', 'Tipo'], rows: result.resumo.map((r) => [r[0], r[2], r[3]]) },
+    sem: { head: ['Identificador interno', 'Grupo', 'Nome', 'Admin'], rows: result.semNumero }
+  }
+  const d = defs[tab]
+  const rows = q ? d.rows.filter((r) => r.join(' ').toLowerCase().includes(q) || r.join(' ').replace(/\D/g, '').includes(q.replace(/\D/g, '') || '§')) : d.rows
+  const table = $('table'); table.innerHTML = ''
+  const thead = table.createTHead().insertRow()
+  d.head.forEach((h) => { const th = document.createElement('th'); th.textContent = h; thead.appendChild(th) })
+  const tb = table.createTBody()
+  rows.slice(0, 2000).forEach((r) => { const tr = tb.insertRow(); r.forEach((v) => { tr.insertCell().textContent = v === '' ? '—' : v }) })
+  if (!rows.length) { const td = tb.insertRow().insertCell(); td.colSpan = d.head.length; td.textContent = 'Nada encontrado.' }
+  $('table-count').textContent = `${rows.length} linha(s)` + (rows.length > 2000 ? ' (mostrando as 2000 primeiras; a planilha tem todas)' : '')
+}
+
+// ---------- botões ----------
+$('btn-qr').onclick = async () => { show('s-wait'); await api('/api/connect', {}); tick() }
+$('btn-show-phone').onclick = () => { $('phone-box').classList.remove('hidden'); $('phone').focus() }
+$('btn-code').onclick = async () => {
+  let n = $('phone').value.replace(/\D/g, '')
+  if (n.length === 10 || n.length === 11) n = '55' + n
+  if (n.length < 12 || n.length > 13) { alert('Confira o número: digite o DDD e o número, por exemplo 11 99999-9999.'); return }
+  show('s-wait'); await api('/api/connect', { phone: n }); tick()
+}
+$('btn-cancel-scan').onclick = async () => { await api('/api/disconnect', { forget: false }); tick() }
+$('btn-extract').onclick = async () => { await api('/api/extract', {}); tick() }
+$('btn-again').onclick = async () => { await api('/api/extract', {}); window.scrollTo({ top: 0, behavior: 'smooth' }); tick() }
+$('btn-open-folder').onclick = () => api('/api/open-folder', {})
+$('btn-error-ok').onclick = async () => { await api('/api/reset-error', {}); tick() }
+$('btn-disconnect').onclick = async () => { await api('/api/disconnect', { forget: false }); tick() }
+$('btn-forget').onclick = async () => {
+  if (!confirm('Sair e esquecer este WhatsApp?\n\nEste computador será removido dos aparelhos conectados. Para usar de novo, será preciso conectar outra vez. As planilhas já baixadas continuam na pasta.')) return
+  await api('/api/disconnect', { forget: true }); tick()
+}
+$('search').oninput = renderTable
+document.querySelectorAll('.tab').forEach((b) => b.onclick = () => {
+  tab = b.dataset.tab
+  document.querySelectorAll('.tab').forEach((x) => x.setAttribute('aria-selected', x === b))
+  renderTable()
+})
+
+tick()
+setInterval(tick, 1500)
+</script>
+</body>
+</html>

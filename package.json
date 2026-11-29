@@ -8,9 +8,9 @@
     "node": ">=20"
   },
   "scripts": {
+    "start": "node src/server.js",
     "login": "node src/login.js",
-    "export": "node src/export.js",
-    "create-group": "node src/create-group.js"
+    "export": "node src/export.js"
   },
   "dependencies": {
     "@whiskeysockets/baileys": "7.0.0-rc14",

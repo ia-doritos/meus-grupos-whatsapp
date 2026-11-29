@@ -7,11 +7,18 @@ import makeWASocket, { DisconnectReason, useMultiFileAuthState } from '@whiskeys
 import pino from 'pino'
 import qrcode from 'qrcode-terminal'
 import path from 'node:path'
+import fs from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 export const AUTH_DIR = path.join(ROOT, 'auth')
 export const OUTPUT_DIR = path.join(ROOT, 'output')
+
+/** true se já existe uma sessão pareada salva em auth/. */
+export function hasSession() {
+  try { const c = JSON.parse(fs.readFileSync(path.join(AUTH_DIR, 'creds.json'), 'utf8')); return !!(c.account && c.me?.id) }
+  catch { return false }
+}
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
@@ -21,11 +28,15 @@ export const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
  * @param {boolean} opts.allowQr  true no login; false nos demais scripts (falha se não houver sessão)
  * @param {number}  opts.maxRetries tentativas de reconexão por queda de rede
  * @param {(sock) => void} [opts.onSocket] chamado a cada socket criado (para ligar ouvintes de eventos)
+ * @param {(qr:string) => void} [opts.onQr] recebe o QR (padrão: desenha no terminal)
+ * @param {string} [opts.phone] se informado (só dígitos com DDI), usa código de pareamento em vez de QR
+ * @param {(code:string) => void} [opts.onPairingCode] recebe o código de pareamento
  */
-export function connect({ allowQr = false, maxRetries = 5, onSocket } = {}) {
+export function connect({ allowQr = false, maxRetries = 5, onSocket, onQr, phone, onPairingCode } = {}) {
   return new Promise((resolve, reject) => {
     let attempt = 0
     let settled = false // depois de aberto, quedas não reconectam aqui: quem chamou decide (ver withReconnect)
+    let pairingRequested = false
 
     const start = async () => {
       const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR)
@@ -47,9 +58,26 @@ export function connect({ allowQr = false, maxRetries = 5, onSocket } = {}) {
             sock.end(undefined)
             return reject(new Error('Sessão não encontrada ou expirada. Rode antes: npm run login'))
           }
-          console.log('\nEscaneie o QR code abaixo no celular:')
-          console.log('WhatsApp > Configurações > Aparelhos conectados > Conectar um aparelho\n')
-          qrcode.generate(qr, { small: true })
+          if (phone && !sock.authState.creds.registered) {
+            // Código de pareamento (README do Baileys: requestPairingCode, só dígitos com DDI).
+            if (!pairingRequested) {
+              pairingRequested = true
+              try {
+                const code = await sock.requestPairingCode(String(phone).replace(/\D/g, ''))
+                onPairingCode ? onPairingCode(code) : console.log(`Código de pareamento: ${code}`)
+              } catch (err) {
+                settled = true
+                sock.end(undefined)
+                return reject(new Error('Não foi possível gerar o código. Confira o número (com DDI e DDD).'))
+              }
+            }
+          } else if (onQr) {
+            onQr(qr)
+          } else {
+            console.log('\nEscaneie o QR code abaixo no celular:')
+            console.log('WhatsApp > Configurações > Aparelhos conectados > Conectar um aparelho\n')
+            qrcode.generate(qr, { small: true })
+          }
         }
 
         if (connection === 'open') {
