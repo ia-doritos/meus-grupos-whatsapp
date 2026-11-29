@@ -139,14 +139,25 @@ export async function runExtraction({ sock, contacts, connectOpts = {}, onProgre
   }
 }
 
-/** Grava CSVs (UTF-8 com BOM, vírgula) e a planilha unificada .xlsx em output/. */
+const H = {
+  grupo: ['grupo', 'numero', 'nome', 'admin'],
+  resumo: ['grupo', 'id', 'total_participantes', 'tipo'],
+  unicos: ['numero', 'nome', 'quantidade_de_grupos', 'lista_de_grupos'],
+  sem: ['lid', 'grupo', 'nome', 'admin']
+}
+
+function xlsxSheets(result) {
+  const totalRow = ['Total', '', result.resumo.reduce((n, r) => n + r[2], 0), '']
+  return [
+    { name: 'Únicos', header: H.unicos, rows: result.unicos, widths: [16, 34, 20, 90], textCols: [0] },
+    { name: 'Por grupo', header: H.grupo, rows: result.porGrupo.flatMap((g) => g.rows), widths: [44, 16, 34, 8], textCols: [1] },
+    { name: 'Resumo', header: H.resumo, rows: [...result.resumo, totalRow], widths: [44, 30, 20, 22] },
+    { name: 'Sem número', header: H.sem, rows: result.semNumero, widths: [22, 44, 34, 8], textCols: [0] }
+  ]
+}
+
+/** Grava CSVs (UTF-8 com BOM, vírgula) e a planilha unificada .xlsx (todos os grupos) em output/. */
 export function writeOutputs(result) {
-  const H = {
-    grupo: ['grupo', 'numero', 'nome', 'admin'],
-    resumo: ['grupo', 'id', 'total_participantes', 'tipo'],
-    unicos: ['numero', 'nome', 'quantidade_de_grupos', 'lista_de_grupos'],
-    sem: ['lid', 'grupo', 'nome', 'admin']
-  }
   fs.rmSync(path.join(OUTPUT_DIR, 'grupos'), { recursive: true, force: true }) // remove CSVs antigos
   const used = new Set()
   for (const g of result.porGrupo) {
@@ -158,15 +169,50 @@ export function writeOutputs(result) {
   writeCsv(path.join(OUTPUT_DIR, 'resumo_grupos.csv'), H.resumo, result.resumo)
   writeCsv(path.join(OUTPUT_DIR, 'contatos_unicos.csv'), H.unicos, result.unicos)
   writeCsv(path.join(OUTPUT_DIR, 'sem_numero.csv'), H.sem, result.semNumero)
-
-  const totalRow = ['Total', '', result.resumo.reduce((n, r) => n + r[2], 0), '']
-  writeXlsx(path.join(OUTPUT_DIR, 'planilha_unificada.xlsx'), [
-    { name: 'Únicos', header: H.unicos, rows: result.unicos, widths: [16, 34, 20, 90], textCols: [0] },
-    { name: 'Por grupo', header: H.grupo, rows: result.porGrupo.flatMap((g) => g.rows), widths: [44, 16, 34, 8], textCols: [1] },
-    { name: 'Resumo', header: H.resumo, rows: [...result.resumo, totalRow], widths: [44, 30, 20, 22] },
-    { name: 'Sem número', header: H.sem, rows: result.semNumero, widths: [22, 44, 34, 8], textCols: [0] }
-  ])
+  writeXlsx(path.join(OUTPUT_DIR, 'planilha_unificada.xlsx'), xlsxSheets(result))
   fs.writeFileSync(path.join(OUTPUT_DIR, 'ultima_extracao.json'), JSON.stringify(result))
+}
+
+/**
+ * Recorta uma extração para os grupos escolhidos (sem consultar o WhatsApp).
+ * "Únicos" e a quantidade de grupos de cada pessoa passam a contar só esses grupos.
+ */
+export function buildSelection(result, groupIds) {
+  const ids = new Set(groupIds)
+  const porGrupo = result.porGrupo.filter((g) => ids.has(g.id))
+  const names = new Set(porGrupo.map((g) => g.name))
+  const unicos = new Map()
+  for (const g of porGrupo) {
+    for (const [, numero, nome] of g.rows) {
+      if (!numero || numero === result.me) continue
+      const u = unicos.get(numero) || { nome: '', grupos: [] }
+      if (!u.nome && nome) u.nome = nome
+      if (!u.grupos.includes(g.name)) u.grupos.push(g.name)
+      unicos.set(numero, u)
+    }
+  }
+  return {
+    ...result,
+    porGrupo,
+    resumo: result.resumo.filter((r) => ids.has(r[1])),
+    unicos: [...unicos.entries()]
+      .sort((a, b) => b[1].grupos.length - a[1].grupos.length || a[0].localeCompare(b[0]))
+      .map(([numero, u]) => [numero, u.nome, u.grupos.length, u.grupos.join(' ; ')]),
+    semNumero: result.semNumero.filter((r) => names.has(r[1]))
+  }
+}
+
+/** Gera a planilha .xlsx só com os grupos escolhidos. Retorna o nome do arquivo criado em output/. */
+export function writeSelection(result, groupIds) {
+  const sel = buildSelection(result, groupIds)
+  if (!sel.porGrupo.length) throw new Error('Nenhum grupo escolhido.')
+  const date = new Date().toISOString().slice(0, 10)
+  const label = sel.porGrupo.length === 1
+    ? (sel.porGrupo[0].name.normalize('NFD').replace(/[^A-Za-z0-9 _-]/g, '').trim().replace(/\s+/g, '_').slice(0, 50) || 'grupo')
+    : sel.porGrupo.length === result.porGrupo.length ? 'todos_os_grupos' : `${sel.porGrupo.length}_grupos`
+  const file = `planilha_${label}_${date}.xlsx`
+  writeXlsx(path.join(OUTPUT_DIR, file), xlsxSheets(sel))
+  return file
 }
 
 /** Lê a última extração salva (para a tela mostrar sem reconectar). */

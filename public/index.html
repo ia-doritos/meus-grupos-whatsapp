@@ -58,6 +58,15 @@
   th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
   th { background: #eef3f0; position: sticky; top: 0; }
   tr:last-child td { border-bottom: 0; }
+  .groups { border: 1px solid var(--line); border-radius: 12px; max-height: 420px; overflow-y: auto; margin-top: 12px; }
+  .group-item { display: flex; align-items: center; gap: 14px; padding: 12px 16px; border-bottom: 1px solid var(--line); cursor: pointer; }
+  .group-item:last-child { border-bottom: 0; }
+  .group-item:hover { background: #f3f8f5; }
+  .group-item input { width: 28px; height: 28px; accent-color: var(--green); flex: none; }
+  .group-item .gname { flex: 1; font-weight: 600; word-break: break-word; }
+  .group-item .gcount { color: var(--muted); white-space: nowrap; }
+  .sel-summary { font-size: 21px; font-weight: 600; margin-top: 14px; }
+  h3 { font-size: 22px; margin: 26px 0 6px; }
   .hidden { display: none !important; }
   footer { margin-top: 28px; }
   @media (max-width: 720px) { .connect-grid { grid-template-columns: 1fr; } .btn { width: 100%; } h2 { font-size: 23px; } }
@@ -142,15 +151,27 @@
   <section class="card hidden" id="s-result">
     <h2>3. Sua planilha está pronta</h2>
     <p class="muted" id="result-when"></p>
+    <h3>Escolha os grupos que vão para a planilha</h3>
+    <p class="muted">Todos começam marcados. Desmarque os que não quer. Os números e a lista abaixo mostram só os grupos marcados.</p>
+    <label for="group-search">Procurar grupo</label>
+    <input type="search" id="group-search" placeholder="Nome do grupo">
+    <div class="btn-row" style="margin-top:12px">
+      <button class="btn btn-light" id="btn-all">Marcar todos</button>
+      <button class="btn btn-light" id="btn-none">Desmarcar todos</button>
+    </div>
+    <div class="groups" id="groups" role="group" aria-label="Grupos"></div>
+    <p class="sel-summary" id="sel-summary" aria-live="polite"></p>
     <div class="stats" id="stats"></div>
     <div class="notice warn hidden" id="lid-warning"></div>
     <div class="btn-row">
-      <a class="btn btn-main" href="/api/download?f=planilha_unificada.xlsx">Baixar planilha (Excel)</a>
+      <button class="btn btn-main" id="btn-download-sel">Baixar planilha com os grupos marcados</button>
       <button class="btn btn-light" id="btn-open-folder">Abrir a pasta dos arquivos</button>
     </div>
+    <p class="notice error hidden" id="sel-error"></p>
     <details style="margin-top:14px">
-      <summary style="cursor:pointer;font-weight:600">Outros formatos (CSV para Google Planilhas)</summary>
+      <summary style="cursor:pointer;font-weight:600">Outros arquivos (todos os grupos; CSV para Google Planilhas)</summary>
       <div class="btn-row">
+        <a class="btn btn-light" href="/api/download?f=planilha_unificada.xlsx">Planilha com todos os grupos (Excel)</a>
         <a class="btn btn-light" href="/api/download?f=contatos_unicos.csv">Contatos únicos (CSV)</a>
         <a class="btn btn-light" href="/api/download?f=resumo_grupos.csv">Resumo dos grupos (CSV)</a>
         <a class="btn btn-light" href="/api/download?f=sem_numero.csv">Sem número (CSV)</a>
@@ -159,6 +180,7 @@
         A planilha de cada grupo fica na pasta <b>grupos</b>, dentro da pasta dos arquivos.</p>
     </details>
 
+    <h3>Conferir na tela</h3>
     <div class="tabs" role="tablist">
       <button class="tab" role="tab" data-tab="unicos" aria-selected="true">Pessoas (únicas)</button>
       <button class="tab" role="tab" data-tab="grupo" aria-selected="false">Por grupo</button>
@@ -191,6 +213,7 @@ const SECTIONS = ['s-error', 's-connect', 's-scan', 's-wait', 's-ready', 's-extr
 let lastExtractedAt = null
 let result = null
 let tab = 'unicos'
+let selected = new Set()
 
 async function api(path, body) {
   const opt = body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
@@ -271,29 +294,68 @@ async function loadResult() {
   const r = await api('/api/result')
   if (!r || r.extractedAt === lastExtractedAt) return
   result = r; lastExtractedAt = r.extractedAt
-  const semNome = r.unicos.filter((x) => !x[1]).length
-  const lids = new Set(r.semNumero.map((x) => x[0])).size
+  selected = new Set(r.porGrupo.map((g) => g.id))
   $('result-when').textContent = `Lido em ${new Date(r.extractedAt).toLocaleString('pt-BR')}. Seu próprio número não entra na lista de pessoas.`
-  $('stats').innerHTML = [
-    [r.resumo.length, 'grupos'],
-    [r.unicos.length, 'pessoas diferentes'],
-    [semNome, 'sem nome salvo'],
-    [lids, 'sem número visível']
-  ].map(([n, t]) => `<div class="stat"><b>${n}</b>${t}</div>`).join('')
+  renderGroups()
+  renderSelection()
+  tick()
+}
+
+// Mesmo cálculo do servidor (buildSelection): só os grupos marcados.
+function view() {
+  const porGrupo = result.porGrupo.filter((g) => selected.has(g.id))
+  const names = new Set(porGrupo.map((g) => g.name))
+  const map = new Map()
+  for (const g of porGrupo) for (const [, numero, nome] of g.rows) {
+    if (!numero || numero === result.me) continue
+    const u = map.get(numero) || { nome: '', grupos: [] }
+    if (!u.nome && nome) u.nome = nome
+    if (!u.grupos.includes(g.name)) u.grupos.push(g.name)
+    map.set(numero, u)
+  }
+  const unicos = [...map.entries()].sort((a, b) => b[1].grupos.length - a[1].grupos.length || a[0].localeCompare(b[0]))
+    .map(([n, u]) => [n, u.nome, u.grupos.length, u.grupos.join(' ; ')])
+  return { porGrupo, unicos, resumo: result.resumo.filter((x) => selected.has(x[1])), semNumero: result.semNumero.filter((x) => names.has(x[1])) }
+}
+
+function renderGroups() {
+  const q = $('group-search').value.trim().toLowerCase()
+  const box = $('groups'); box.innerHTML = ''
+  result.porGrupo.filter((g) => !q || g.name.toLowerCase().includes(q)).forEach((g) => {
+    const lab = document.createElement('label'); lab.className = 'group-item'
+    const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = selected.has(g.id)
+    cb.onchange = () => { cb.checked ? selected.add(g.id) : selected.delete(g.id); renderSelection() }
+    const n = document.createElement('span'); n.className = 'gname'; n.textContent = g.name
+    const c = document.createElement('span'); c.className = 'gcount'; c.textContent = `${g.rows.length} participante${g.rows.length === 1 ? '' : 's'}`
+    lab.append(cb, n, c); box.appendChild(lab)
+  })
+  if (!box.children.length) box.innerHTML = '<p style="padding:12px 16px">Nenhum grupo com esse nome.</p>'
+}
+
+function renderSelection() {
+  const v = view()
+  const semNome = v.unicos.filter((x) => !x[1]).length
+  const lids = new Set(v.semNumero.map((x) => x[0])).size
+  $('sel-summary').textContent = `${v.porGrupo.length} de ${result.porGrupo.length} grupos marcados · ${v.unicos.length} pessoas diferentes`
+  $('stats').innerHTML = [[v.porGrupo.length, 'grupos marcados'], [v.unicos.length, 'pessoas diferentes'], [semNome, 'sem nome salvo'], [lids, 'sem número visível']]
+    .map(([n, t]) => `<div class="stat"><b>${n}</b>${t}</div>`).join('')
   $('lid-warning').classList.toggle('hidden', lids === 0)
   $('lid-warning').textContent = `O WhatsApp escondeu o número de ${lids} pessoa(s). Elas estão na aba "Sem número" da planilha, com o grupo de cada uma.`
+  $('btn-download-sel').disabled = v.porGrupo.length === 0
+  $('btn-download-sel').style.opacity = v.porGrupo.length ? 1 : .5
+  $('sel-error').classList.add('hidden')
   renderTable()
-  tick()
 }
 
 function renderTable() {
   if (!result) return
+  const v = view()
   const q = $('search').value.trim().toLowerCase()
   const defs = {
-    unicos: { head: ['Nome', 'Número', 'Qtd. de grupos', 'Grupos'], rows: result.unicos.map((r) => [r[1], fmtPhone(r[0]), r[2], r[3]]) },
-    grupo: { head: ['Grupo', 'Nome', 'Número', 'Admin'], rows: result.porGrupo.flatMap((g) => g.rows.map((r) => [r[0], r[2], fmtPhone(r[1]), r[3]])) },
-    resumo: { head: ['Grupo', 'Participantes', 'Tipo'], rows: result.resumo.map((r) => [r[0], r[2], r[3]]) },
-    sem: { head: ['Identificador interno', 'Grupo', 'Nome', 'Admin'], rows: result.semNumero }
+    unicos: { head: ['Nome', 'Número', 'Qtd. de grupos', 'Grupos'], rows: v.unicos.map((r) => [r[1], fmtPhone(r[0]), r[2], r[3]]) },
+    grupo: { head: ['Grupo', 'Nome', 'Número', 'Admin'], rows: v.porGrupo.flatMap((g) => g.rows.map((r) => [r[0], r[2], fmtPhone(r[1]), r[3]])) },
+    resumo: { head: ['Grupo', 'Participantes', 'Tipo'], rows: v.resumo.map((r) => [r[0], r[2], r[3]]) },
+    sem: { head: ['Identificador interno', 'Grupo', 'Nome', 'Admin'], rows: v.semNumero }
   }
   const d = defs[tab]
   const rows = q ? d.rows.filter((r) => r.join(' ').toLowerCase().includes(q) || r.join(' ').replace(/\D/g, '').includes(q.replace(/\D/g, '') || '§')) : d.rows
@@ -326,6 +388,15 @@ $('btn-forget').onclick = async () => {
   await api('/api/disconnect', { forget: true }); tick()
 }
 $('search').oninput = renderTable
+$('group-search').oninput = renderGroups
+$('btn-all').onclick = () => { result.porGrupo.forEach((g) => selected.add(g.id)); renderGroups(); renderSelection() }
+$('btn-none').onclick = () => { selected.clear(); renderGroups(); renderSelection() }
+$('btn-download-sel').onclick = async () => {
+  if (!selected.size) return
+  const r = await api('/api/selection', { groupIds: [...selected] })
+  if (r.error) { $('sel-error').textContent = r.error; $('sel-error').classList.remove('hidden'); return }
+  window.location.href = '/api/download?f=' + encodeURIComponent(r.file)
+}
 document.querySelectorAll('.tab').forEach((b) => b.onclick = () => {
   tab = b.dataset.tab
   document.querySelectorAll('.tab').forEach((x) => x.setAttribute('aria-selected', x === b))

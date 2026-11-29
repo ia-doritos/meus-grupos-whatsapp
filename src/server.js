@@ -8,7 +8,7 @@ import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import { connect, closeQuietly, hasSession, sleep, AUTH_DIR, OUTPUT_DIR } from './connection.js'
 import { createContactsStore } from './contacts-store.js'
-import { runExtraction, writeOutputs, readLastResult, normalizeNumber } from './extract.js'
+import { runExtraction, writeOutputs, writeSelection, readLastResult, normalizeNumber } from './extract.js'
 
 const require = createRequire(import.meta.url)
 const QRCode = require('qrcode-terminal/vendor/QRCode')
@@ -16,6 +16,8 @@ const QRErrorCorrectLevel = require('qrcode-terminal/vendor/QRCode/QRErrorCorrec
 
 const PUBLIC_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'public')
 const DOWNLOADS = ['planilha_unificada.xlsx', 'contatos_unicos.csv', 'resumo_grupos.csv', 'sem_numero.csv']
+// Planilhas geradas por seleção de grupos: planilha_<rótulo>_<data>.xlsx, sempre direto em output/.
+const isSelectionFile = (f) => /^planilha_[A-Za-z0-9_-]+\.xlsx$/.test(f)
 
 // ---------- estado ----------
 let contacts = createContactsStore()
@@ -143,7 +145,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.method === 'GET' && url.pathname === '/api/download') {
       const f = url.searchParams.get('f')
-      if (!DOWNLOADS.includes(f)) return json(res, 404, { error: 'not found' })
+      if (!f || !(DOWNLOADS.includes(f) || isSelectionFile(f))) return json(res, 404, { error: 'not found' })
       const p = path.join(OUTPUT_DIR, f)
       if (!fs.existsSync(p)) return json(res, 404, { error: 'not found' })
       const type = f.endsWith('.xlsx') ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' : 'text/csv; charset=utf-8'
@@ -158,6 +160,14 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && url.pathname === '/api/extract') {
       startExtract()
       return json(res, 200, { ok: true })
+    }
+    if (req.method === 'POST' && url.pathname === '/api/selection') {
+      // Gera a planilha só com os grupos marcados, a partir da última leitura (não consulta o WhatsApp).
+      const { groupIds } = await readBody(req)
+      const last = readLastResult()
+      if (!last) return json(res, 400, { error: 'Leia os grupos primeiro.' })
+      if (!Array.isArray(groupIds) || !groupIds.length) return json(res, 400, { error: 'Marque pelo menos um grupo.' })
+      return json(res, 200, { file: writeSelection(last, groupIds) })
     }
     if (req.method === 'POST' && url.pathname === '/api/disconnect') {
       const { forget } = await readBody(req)
