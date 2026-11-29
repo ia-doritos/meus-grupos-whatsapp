@@ -190,19 +190,26 @@ const server = http.createServer(async (req, res) => {
 })
 
 server.on('error', (err) => {
-  if (err.code === 'EADDRINUSE') console.error(`A porta ${PORT} já está em uso. Feche a outra janela do programa ou rode com outra porta (ex.: set PORT=3001).`)
-  else console.error(err)
+  if (err.code === 'EADDRINUSE') {
+    // Provavelmente o programa já está aberto (clique duplo no atalho): só abre a tela de novo.
+    console.log(`O programa já está aberto. Abrindo a tela em http://localhost:${PORT} ...`)
+    if (!process.env.NO_BROWSER) openBrowser(`http://localhost:${PORT}`)
+    return setTimeout(() => process.exit(0), 3000)
+  }
+  console.error(err)
   process.exit(1)
 })
+
+function openBrowser(url) {
+  if (process.platform === 'win32') spawn('cmd', ['/c', 'start', '', url], { detached: true, stdio: 'ignore' }).unref()
+  else openPath(url)
+}
 
 server.listen(PORT, '127.0.0.1', () => {
   const url = `http://localhost:${PORT}`
   console.log(`\nTela aberta em: ${url}`)
   console.log('Deixe esta janela aberta enquanto usa. Para sair, feche esta janela ou aperte Ctrl+C.\n')
-  if (!process.env.NO_BROWSER) {
-    if (process.platform === 'win32') spawn('cmd', ['/c', 'start', '', url], { detached: true, stdio: 'ignore' }).unref()
-    else openPath(url)
-  }
+  if (!process.env.NO_BROWSER) openBrowser(url)
   if (hasSession()) startConnect() // já pareado: conecta sozinho
 })
 
